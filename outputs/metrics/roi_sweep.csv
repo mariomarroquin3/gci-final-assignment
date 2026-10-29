@@ -1,0 +1,17 @@
+scope,target_pct,contacted,churners_in_target,churn_rate,retained,value_per_retained,net_impact,roi
+Modelo solo,1.0,1000,913,0.913,183,286.0,39272,302.0
+Modelo solo,2.5,2500,2230,0.892,446,288.0,95924,295.0
+Modelo solo,5.0,5000,4233,0.847,847,280.0,171905,264.0
+Modelo solo,10.0,10000,7917,0.792,1583,278.0,310501,239.0
+Modelo solo,15.0,15000,11360,0.757,2272,277.0,434926,223.0
+Modelo solo,20.0,20000,14633,0.732,2927,277.0,550288,212.0
+Modelo solo,30.0,30000,20797,0.693,4159,277.0,762067,195.0
+Modelo solo,50.0,50000,31813,0.636,6363,278.0,1117903,172.0
+Modelo + equipo >400 días (Device Refresh),1.0,613,553,0.902,111,230.0,17445,219.0
+Modelo + equipo >400 días (Device Refresh),2.5,1533,1350,0.88,270,235.0,43550,218.0
+Modelo + equipo >400 días (Device Refresh),5.0,3070,2580,0.84,516,236.0,81964,205.0
+Modelo + equipo >400 días (Device Refresh),10.0,6140,4863,0.792,973,236.0,149853,188.0
+Modelo + equipo >400 días (Device Refresh),15.0,9213,7010,0.761,1402,235.0,210266,176.0
+Modelo + equipo >400 días (Device Refresh),20.0,12283,9020,0.734,1804,235.0,264056,165.0
+Modelo + equipo >400 días (Device Refresh),30.0,18427,12773,0.693,2555,234.0,357693,149.0
+Modelo + equipo >400 días (Device Refresh),50.0,30713,19507,0.635,3901,234.0,514918,129.0

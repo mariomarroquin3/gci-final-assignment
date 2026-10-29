@@ -1,0 +1,6 @@
+model,accuracy,roc_auc,precision,recall,f1
+Baseline (moda),0.5044,0.5,0.0,0.0,0.0
+Logistic Regression,0.5975,0.6311,0.594,0.5939,0.5939
+Random Forest,0.6243,0.6756,0.6169,0.6387,0.6276
+XGBoost,0.6406,0.6973,0.6344,0.6486,0.6414
+LightGBM,0.6381,0.6955,0.6306,0.6515,0.6409

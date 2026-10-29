@@ -1,7 +1,6 @@
 # Datos del curso: NO redistribuir (terminos de proteccion de datos GCI)
+# (los CSV de metricas en outputs/ SI se versionan; solo se excluye data/)
 data/
-*.csv
-*.parquet
 
 # Entorno y caches
 .venv/
