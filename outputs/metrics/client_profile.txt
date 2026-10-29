@@ -1,0 +1,91 @@
+shape: (100000, 50)
+Customer_ID duplicados: 0
+
+Missing values (columnas con >0):
+numbcars            49366
+dwllsize            38308
+HHstatin            37923
+ownrent             33706
+dwlltype            31909
+lor                 30190
+income              25436
+adults              23019
+infobase            22079
+hnd_webcap          10189
+prizm_social_one     7388
+avg6qty              2839
+avg6rev              2839
+avg6mou              2839
+rv                   1732
+truck                1732
+marital              1732
+ethnic               1732
+kid0_2               1732
+creditcd             1732
+kid16_17             1732
+kid11_15             1732
+kid6_10              1732
+kid3_5               1732
+forgntvl             1732
+hnd_price             847
+area                   40
+dualband                1
+refurb_new              1
+models                  1
+eqpdays                 1
+phones                  1
+
+Cardinalidad de categóricas:
+  new_cell: 3 valores
+  crclscod: 54 valores
+  asl_flag: 2 valores
+  prizm_social_one: 5 valores
+  area: 19 valores
+  dualband: 4 valores
+  refurb_new: 2 valores
+  hnd_webcap: 3 valores
+  ownrent: 2 valores
+  dwlltype: 2 valores
+  marital: 5 valores
+  infobase: 2 valores
+  HHstatin: 6 valores
+  dwllsize: 15 valores
+  ethnic: 17 valores
+  kid0_2: 2 valores
+  kid3_5: 2 valores
+  kid6_10: 2 valores
+  kid11_15: 2 valores
+  kid16_17: 2 valores
+  creditcd: 2 valores
+
+Resumen numérico:
+                   mean       std         min         max
+uniqsubs           1.55      1.08        1.00      196.00
+actvsubs           1.36      0.66        0.00       53.00
+totcalls        2877.14   3790.86        0.00    98874.00
+totmou          7648.36   8666.56        0.00   233419.10
+totrev          1031.92    852.91        3.65    27321.50
+adjrev           960.11    840.17        2.40    27071.30
+adjmou          7546.31   8594.89        0.00   232855.10
+adjqty          2836.37   3756.51        0.00    98705.00
+avgrev            57.91     36.16        0.48      924.27
+avgmou           483.73    438.49        0.00     7040.13
+avgqty           173.55    167.82        0.00     3017.11
+avg3mou          519.64    533.63        0.00     7716.00
+avg3qty          180.34    192.73        0.00     3909.00
+avg3rev           59.19     46.70        1.00     1593.00
+avg6mou          509.63    496.66        0.00     7217.00
+avg6qty          178.37    182.72        0.00     3256.00
+avg6rev           58.68     40.76       -2.00      866.00
+hnd_price        101.88     61.01        9.99      499.99
+phones             1.79      1.31        1.00       28.00
+models             1.55      0.90        1.00       16.00
+truck              0.19      0.39        0.00        1.00
+rv                 0.08      0.28        0.00        1.00
+lor                6.18      4.74        0.00       15.00
+adults             2.53      1.45        1.00        6.00
+income             5.78      2.18        1.00        9.00
+numbcars           1.57      0.63        1.00        3.00
+forgntvl           0.06      0.23        0.00        1.00
+eqpdays          391.93    256.48       -5.00     1823.00
+Customer_ID  1050000.50  28867.66  1000001.00  1100000.00

@@ -1,0 +1,18 @@
+[project]
+name = "gci-final-assignment"
+version = "0.1.0"
+description = "GCI World 2026 Final Assignment - Telecom churn analysis"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "matplotlib>=3.8",
+    "seaborn>=0.13",
+    "scikit-learn>=1.5",
+    "xgboost>=2.1",
+    "lightgbm>=4.5",
+    "jupyter",
+    "nbformat",
+    "pyarrow>=14",
+    "shap>=0.46",
+]

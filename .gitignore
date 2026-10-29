@@ -1,0 +1,12 @@
+# Datos del curso: NO redistribuir (terminos de proteccion de datos GCI)
+data/
+*.csv
+*.parquet
+
+# Entorno y caches
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+uv.lock

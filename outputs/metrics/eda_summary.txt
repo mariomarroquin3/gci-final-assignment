@@ -1,0 +1,149 @@
+Merged shape: (100000, 100)
+Churn balance:
+churn
+0    0.5044
+1    0.4956
+Name: proportion, dtype: float64
+
+Columnas con missing: 43 de 100
+numbcars            49.4
+dwllsize            38.3
+HHstatin            37.9
+ownrent             33.7
+dwlltype            31.9
+lor                 30.2
+income              25.4
+adults              23.0
+infobase            22.1
+hnd_webcap          10.2
+prizm_social_one     7.4
+avg6qty              2.8
+avg6rev              2.8
+avg6mou              2.8
+kid6_10              1.7
+kid16_17             1.7
+rv                   1.7
+kid3_5               1.7
+marital              1.7
+creditcd             1.7
+kid11_15             1.7
+forgntvl             1.7
+ethnic               1.7
+kid0_2               1.7
+truck                1.7
+
+Media por clase (0=se queda, 1=churn) y % diferencia:
+churn               0       1  diff_%
+rev_Mean        59.22   58.21    -1.7
+mou_Mean       543.21  483.31   -11.0
+totmrc_Mean     47.78   44.54    -6.8
+eqpdays        363.28  421.09    15.9
+months          18.63   19.04     2.2
+custcare_Mean    1.98    1.60   -19.5
+drop_blk_Mean   10.29    9.80    -4.8
+change_mou      -5.34  -22.76  -325.9
+change_rev      -1.41   -0.62    55.9
+ovrmou_Mean     39.17   43.01     9.8
+roam_Mean        1.15    1.42    23.8
+hnd_price      108.13   95.54   -11.6
+adjrev         962.53  957.65    -0.5
+avg3mou        545.85  492.97    -9.7
+
+Top 20 correlaciones absolutas con churn:
+eqpdays            0.113
+hnd_price         -0.103
+totmrc_Mean       -0.069
+mou_Mean          -0.057
+mou_cvce_Mean     -0.052
+complete_Mean     -0.052
+comp_vce_Mean     -0.052
+avg3mou           -0.050
+mou_opkv_Mean     -0.049
+attempt_Mean      -0.049
+plcd_vce_Mean     -0.048
+peak_vce_Mean     -0.048
+opk_vce_Mean      -0.048
+mou_peav_Mean     -0.047
+mou_rvce_Mean     -0.047
+models            -0.045
+lor               -0.045
+avg6mou           -0.044
+avg3qty           -0.044
+owylis_vce_Mean   -0.042
+
+Pares de features con |r|>0.95 (near-duplicados): 19
+  adjqty ~ totcalls: 1.000
+  adjmou ~ totmou: 1.000
+  adjrev ~ totrev: 0.998
+  attempt_Mean ~ plcd_vce_Mean: 0.998
+  complete_Mean ~ comp_vce_Mean: 0.998
+  vceovr_Mean ~ ovrrev_Mean: 0.995
+  cc_mou_Mean ~ ccrndmou_Mean: 0.989
+  complete_Mean ~ attempt_Mean: 0.986
+  comp_vce_Mean ~ plcd_vce_Mean: 0.985
+  attempt_Mean ~ comp_vce_Mean: 0.984
+  complete_Mean ~ plcd_vce_Mean: 0.983
+  comp_dat_Mean ~ plcd_dat_Mean: 0.981
+  avg3mou ~ mou_Mean: 0.981
+  avg6qty ~ avg3qty: 0.968
+  inonemin_Mean ~ recv_vce_Mean: 0.967
+
+Churn rate por segmento:
+
+[area]
+                                mean  count
+area                                       
+NORTHWEST/ROCKY MOUNTAIN AREA  0.569   4328
+SOUTH FLORIDA AREA             0.534   3332
+CALIFORNIA NORTH AREA          0.521   5913
+NORTH FLORIDA AREA             0.520   4350
+NEW ENGLAND AREA               0.517   5452
+SOUTHWEST AREA                 0.510   6187
+PHILADELPHIA AREA              0.507   2446
+NEW YORK CITY AREA             0.500  11098
+
+[crclscod]
+           mean  count
+crclscod              
+A2        0.616    861
+B         0.524   4110
+BA        0.521  12667
+A         0.517  16996
+AA        0.506  36509
+ZA        0.503   3493
+C         0.479   1456
+CA        0.469   8334
+
+[prizm_social_one]
+                   mean  count
+prizm_social_one              
+R                 0.527   4895
+T                 0.508  14989
+C                 0.491  17018
+S                 0.491  32097
+U                 0.485  23613
+
+[creditcd]
+           mean  count
+creditcd              
+N         0.508  31034
+Y         0.490  67234
+
+[refurb_new]
+             mean  count
+refurb_new              
+R           0.534  14406
+N           0.489  85593
+
+[new_cell]
+           mean  count
+new_cell              
+U         0.497  66914
+N         0.497  13785
+Y         0.490  19301
+
+[asl_flag]
+           mean  count
+asl_flag              
+N         0.510  86064
+Y         0.409  13936

@@ -1,0 +1,18 @@
+ROI - supuestos
+Margen: 40% | Horizonte: 12 meses | Subsidio: $40.0 | Contacto: $5.0 | Exito: 20% (rango 10%-30%)
+
+Punto recomendado: top 10% Device Refresh
+scope                 Modelo + equipo >400 días (Device Refresh)
+target_pct                                                  10.0
+contacted                                                   6140
+churners_in_target                                          4863
+churn_rate                                                 0.792
+retained                                                     973
+value_per_retained                                         236.0
+net_impact                                                149853
+roi                                                        188.0
+
+Sensibilidad:
+ success_rate  net_impact   roi
+          0.1       59507 108.0
+          0.3      239920 230.0

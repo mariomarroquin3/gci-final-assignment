@@ -1,0 +1,6 @@
+Features - resumen
+Matriz final: (100000, 230)
+Duplicados eliminados: 11
+Features nuevas: old_device, usage_decline, rev_intensity, care_rate, fail_rate, mou_momentum, rev_momentum, overage_ratio
+Flags de missing creados: 4
+NAs restantes: 0
