@@ -1,0 +1,14 @@
+REFERENCES — pegar una por línea en el campo "References" de Omnicampus
+(Recuerda añadir al final la URL de este chat de IA: ábrelo en tu navegador y copia el enlace)
+
+Ascarza, E. (2018). Retention Futility: Targeting High-Risk Customers Might be Ineffective. Journal of Marketing Research, 55(1), 80-98.
+Lemmens, A. & Gupta, S. (2020). Managing Churn to Maximize Profits. Marketing Science, 39(5).
+Bahnsen, A., Aouada, D., Stojanovic, A. & Ottersten, B. (2015). Example-Dependent Cost-Sensitive Logistic Regression for Credit Scoring. CIKM.
+Chen, T. & Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. Proceedings of KDD '16.
+Lundberg, S. & Lee, S.-I. (2017). A Unified Approach to Interpreting Model Predictions (SHAP). NeurIPS 30.
+Gartner (2024). Device replacement cycle surveys — average smartphone lifetime ~4.2 years.
+GSMA Intelligence (2024). Device financing and customer retention surveys — financing ranked #1 retention tool by 48% of operators; 74% renewal intent.
+América Móvil (2025). Second quarter 2025 financial and operating report — Central America mobile churn ~6% monthly.
+diegoarz02/GCI-Final-Telecom-Churn — public benchmark solution for the same dataset (XGBoost, ROC-AUC 0.691). GitHub. https://github.com/diegoarz02/GCI-Final-Telecom-Churn
+GCI course materials: Final Assignment brief; Company A Dataset Overview; tutorial.ipynb (Omnicampus, course 170, report 125).
+[AÑADIR AQUÍ la URL de este chat de IA generativa — requisito del reto]

@@ -20,6 +20,12 @@ Final capstone project for **GCI (Global Consumer Intelligence) World 2026**, Da
 - **Economics** (assumptions stated in `outputs/metrics/roi_summary.txt`): targeting the top 10% yields **~$310k net impact per period, ~239% ROI**; robust to the worst-case success rate (108% ROI at 10% success).
 - Top SHAP drivers: `eqpdays` (handset age), `months` (tenure), `change_mou` (usage decline), `mou_momentum` (engineered).
 
+## Final deliverables (`submissions/`)
+
+- `MarioMarroquin.pdf` — 15-slide business deck (the main graded deliverable).
+- `MarioMarroquin.ipynb` — self-contained notebook reproducing every number (executed end-to-end, 0 errors).
+- `REFERENCES_OMNICAMPUS.txt` — reference list for the Omnicampus submission field.
+
 ## Repository structure
 
 ```
