@@ -1,0 +1,30 @@
+{
+  "winner": "blend",
+  "test_auc": 0.6997,
+  "params": {
+    "XGBoost": {
+      "n_estimators": 684,
+      "max_depth": 7,
+      "learning_rate": 0.018576764010307348,
+      "subsample": 0.6262193828493995,
+      "colsample_bytree": 0.9087849306199534,
+      "min_child_weight": 2,
+      "reg_lambda": 3.010197938260045
+    },
+    "LightGBM": {
+      "n_estimators": 568,
+      "num_leaves": 46,
+      "learning_rate": 0.02503777901448474,
+      "subsample": 0.7629882914498277,
+      "colsample_bytree": 0.5217769206597246,
+      "min_child_samples": 99,
+      "reg_lambda": 4.073709511426466
+    },
+    "CatBoost": {
+      "iterations": 700,
+      "depth": 5,
+      "learning_rate": 0.04371186596245689,
+      "l2_leaf_reg": 1.3582138686426404
+    }
+  }
+}
