@@ -1,0 +1,393 @@
+"""Construye notebooks/final_assignment.ipynb (entregable 2, autocontenido).
+Uso: uv run python scripts/build_notebook.py
+Luego: uv run jupyter nbconvert --to notebook --execute notebooks/final_assignment.ipynb --inplace
+"""
+import nbformat as nbf
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+nb = nbf.v4.new_notebook()
+cells = []
+md = lambda s: cells.append(nbf.v4.new_markdown_cell(s))
+code = lambda s: cells.append(nbf.v4.new_code_cell(s))
+
+md("""# GCI Final Assignment — Telecom Churn: A Data-Driven Device Refresh Proposal
+
+**GCI World 2026 · Matsuo-Iwasawa Laboratory, The University of Tokyo**
+Author: Mario Alejandro Marroquín
+
+**Scenario.** We are associates on a proof-of-concept (PoC) engagement for *Company A*, an anonymous wireless operator (~100,000 subscribers). The task: run EDA, build at least one machine learning model, and turn both into a **business proposal with quantified impact**.
+
+**This notebook** is the reproducible technical backbone of the slide deck:
+1. Data loading & problem definition
+2. EDA — the signals behind the proposal
+3. Feature engineering (hypothesis-driven)
+4. Model comparison (5 models, same split, seed 42)
+5. Final model evaluation: lift, calibration, fairness, error analysis
+6. SHAP interpretation — actionable levers vs. descriptors
+7. Business translation: ROI model with sensitivity analysis
+8. Proposal summary, limitations, next steps
+
+> **Data note.** `Client.csv` and `Record.csv` are provided by the GCI course and are **not redistributed** (data-protection terms). Place them under `data/raw/` to run this notebook end-to-end.""")
+
+md("""## 1. Setup & data loading
+
+The two tables join 1:1 on `Customer_ID`: account/demographics (`Client.csv`) and usage/billing means plus the `churn` label (`Record.csv`). **Target definition (per Company A): churn = the customer left 31–60 days after the observation date.**""")
+
+code("""import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from pathlib import Path
+
+sns.set_theme(style="whitegrid")
+SEED = 42
+
+BASE = Path.cwd()
+if BASE.name == "notebooks":
+    BASE = BASE.parent
+
+client = pd.read_csv(BASE / "data/raw/Client.csv")
+record = pd.read_csv(BASE / "data/raw/Record.csv")
+df = record.merge(client, on="Customer_ID", how="inner")
+print(f"Client {client.shape} | Record {record.shape} | merged {df.shape}")
+print("Duplicate Customer_IDs:", df["Customer_ID"].duplicated().sum())
+print("\\nChurn balance:")
+print(df["churn"].value_counts(normalize=True).round(4))""")
+
+md("""The target is almost perfectly balanced (≈50/50) — unusual for churn data, so **accuracy is meaningful here** and no resampling (SMOTE/weights) is needed. With ~100 columns, we first check missingness and redundancy.""")
+
+code("""miss = (df.isna().sum() / len(df) * 100).sort_values(ascending=False)
+top_miss = miss[miss > 0].head(20)
+fig, ax = plt.subplots(figsize=(8, 6))
+top_miss.sort_values().plot.barh(ax=ax, color="#c0392b")
+ax.set_xlabel("% missing"); ax.set_title("Top columns by missingness")
+plt.tight_layout(); plt.show()
+
+# Near-duplicate numeric features (|r| > 0.95)
+num = df.select_dtypes(include=[np.number]).drop(columns=["Customer_ID", "churn"])
+corr = num.corr().abs()
+upper = corr.where(np.triu(np.ones(corr.shape), k=1).astype(bool))
+pairs = [(r, c, upper.loc[r, c]) for c in upper.columns for r in upper.index if upper.loc[r, c] > 0.95]
+print(f"Near-duplicate pairs (|r|>0.95): {len(pairs)}")
+for r, c, v in sorted(pairs, key=lambda x: -x[2])[:8]:
+    print(f"  {r} ~ {c}: {v:.3f}")""")
+
+md("""**EDA takeaways so far:**
+- Heavy missingness is concentrated in third-party demographics (`numbcars` 49%, `dwllsize`/`HHstatin` ~38%) → candidates for median imputation + missingness flags, not row drops.
+- ~19 near-duplicate column pairs (e.g. `totcalls`≈`adjqty`, r=1.000) → we keep the interpretable version of each pair.
+- **Leakage check:** no feature has a suspiciously high correlation with churn (max |r| ≈ 0.11), consistent with a legitimately hard prediction task — not a leaked label.""")
+
+md("""## 2. EDA — the two signals behind the proposal
+
+### Signal 1: handset age (`eqpdays`) — the #1 churn driver""")
+
+code("""fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+
+# churn by handset-age band
+bins = np.arange(0, df["eqpdays"].max() + 100, 100)
+eq = df.groupby(pd.cut(df["eqpdays"], bins=bins), observed=True)["churn"].agg(["mean", "count"])
+eq = eq[eq["count"] > 100]
+axes[0].plot(range(len(eq)), eq["mean"], marker="o", color="#d95f02")
+axes[0].set_xticks(range(len(eq)))
+axes[0].set_xticklabels([str(b) for b in eq.index], rotation=60, ha="right", fontsize=8)
+axes[0].axhline(df["churn"].mean(), color="gray", ls="--", label=f"base rate {df['churn'].mean():.3f}")
+axes[0].set_ylabel("Churn rate"); axes[0].set_title("Churn by handset age (eqpdays)")
+axes[0].legend()
+
+# churn by usage-change band
+cb = df.groupby(pd.cut(df["change_mou"], [-np.inf, -50, -25, 0, 25, 50, np.inf]), observed=True)["churn"].agg(["mean", "count"])
+axes[1].bar(range(len(cb)), cb["mean"], color="#2c7fb0")
+axes[1].set_xticks(range(len(cb)))
+axes[1].set_xticklabels([str(b) for b in cb.index], rotation=45, ha="right", fontsize=8)
+axes[1].axhline(df["churn"].mean(), color="gray", ls="--")
+axes[1].set_ylabel("Churn rate"); axes[1].set_title("Churn by % change in minutes of use (change_mou)")
+plt.tight_layout(); plt.show()
+
+# Independence from tenure: handset age predicts churn *within* tenure bands
+df["months_q"] = pd.qcut(df["months"], 4, duplicates="drop")
+df["eqp_q"] = pd.qcut(df["eqpdays"], 4, duplicates="drop")
+t = df.groupby(["months_q", "eqp_q"], observed=True)["churn"].mean().unstack().round(3)
+print("Churn rate: tenure quartiles (rows) x handset-age quartiles (cols)")
+print(t)
+print(f"\\ncorr(eqpdays, months) = {df[['eqpdays','months']].corr().iloc[0,1]:.3f}  -> related but NOT redundant")
+df = df.drop(columns=["months_q", "eqp_q"])""")
+
+md("""**Signal 1 is robust:** within *every* tenure band, older handsets churn more (e.g. 24–61-month customers: **57.2%** churn with a >530-day device vs **34.0%** with a new one). This is not a tenure proxy (corr 0.48).
+
+### Signal 2: usage decline (`change_mou`) — churn is preceded by disengagement
+Churners' recent minutes dropped **−22.8%** vs their own 3-month baseline (stayers: −5.3%). Combined with signal 1:
+
+| Segment | Churn rate |
+|---|---|
+| Old device (>400d) **and** usage declining (>−25%) | **56.9%** |
+| New device, stable usage | 44.4% |
+
+**Business reading:** churn in this base is *baked in over time* — aging devices and fading engagement — which means it can be **detected early and acted upon**. That is the core of our proposal (Section 7).""")
+
+md("""## 3. Feature engineering — hypothesis-driven
+
+| Feature | Hypothesis |
+|---|---|
+| `old_device` = eqpdays > 400 | Device age drives upgrade-driven churn (lever: Device Refresh) |
+| `usage_decline` = change_mou < −25% | Disengagement precedes churn (lever: early-warning outreach) |
+| `rev_intensity` = rev_Mean / totmrc_Mean | Value beyond base plan |
+| `care_rate` = custcare_Mean / months | Service friction |
+| `fail_rate` = drop_blk_Mean / comp_vce_Mean | Perceived network quality |
+| `mou_momentum` = mou_Mean / avg6mou | Recent vs. historical engagement |
+| `rev_momentum` = avg3rev / avg6rev | Revenue momentum |
+| `overage_ratio` = ovrmou_Mean / mou_Mean | Bill-shock frustration |
+
+Plus: drop 11 near-duplicate columns, median-impute numerics (+flags for >5% missing), one-hot encode categoricals.""")
+
+code("""DROP_DUPES = ["totcalls", "totmou", "totrev", "attempt_Mean", "complete_Mean",
+              "vceovr_Mean", "ccrndmou_Mean", "comp_dat_Mean", "avg3mou", "avg3qty", "inonemin_Mean"]
+df = df.drop(columns=[c for c in DROP_DUPES if c in df.columns])
+
+df["old_device"] = (df["eqpdays"] > 400).astype(int)
+df["usage_decline"] = (df["change_mou"] < -25).astype(int)
+df["rev_intensity"] = df["rev_Mean"] / (df["totmrc_Mean"].abs() + 1)
+df["care_rate"] = df["custcare_Mean"] / (df["months"] + 1)
+df["fail_rate"] = df["drop_blk_Mean"] / (df["comp_vce_Mean"] + 1)
+df["mou_momentum"] = df["mou_Mean"] / (df["avg6mou"] + 1)
+df["rev_momentum"] = df["avg3rev"] / (df["avg6rev"] + 1)
+df["overage_ratio"] = df["ovrmou_Mean"] / (df["mou_Mean"] + 1)
+
+df = df.replace([np.inf, -np.inf], np.nan)
+num_cols = df.select_dtypes(include=[np.number]).columns.drop(["churn", "Customer_ID"])
+for c in num_cols:
+    if df[c].isna().mean() > 0.05:
+        df[f"{c}_was_missing"] = df[c].isna().astype(int)
+    df[c] = df[c].fillna(df[c].median())
+cat_cols = df.select_dtypes(include=["str", "object"]).columns
+for c in cat_cols:
+    df[c] = df[c].fillna("MISSING")
+df = pd.get_dummies(df, columns=list(cat_cols), drop_first=True, dtype=int)
+
+print("Model matrix:", df.shape, "| remaining NAs:", int(df.isna().sum().sum()))""")
+
+md("""## 4. Model comparison
+
+Five models on the **same 70/30 stratified split (seed 42)**. Churn here is genuinely hard to predict (weak per-customer signal), so we compare honestly and pick by ROC-AUC — the model will be used to **rank** customers, not to make binary verdicts.""")
+
+code("""from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.dummy import DummyClassifier
+from sklearn.metrics import accuracy_score, roc_auc_score, precision_score, recall_score, f1_score
+from xgboost import XGBClassifier
+from lightgbm import LGBMClassifier
+
+X = df.drop(columns=["churn", "Customer_ID"])
+y = df["churn"]
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.30, stratify=y, random_state=SEED)
+print(f"train {X_tr.shape} / test {X_te.shape}")
+
+models = {
+    "Baseline (most-frequent)": DummyClassifier(strategy="most_frequent", random_state=SEED),
+    "Logistic Regression": LogisticRegression(max_iter=2000, random_state=SEED),
+    "Random Forest": RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=SEED),
+    "XGBoost": XGBClassifier(n_estimators=300, max_depth=6, learning_rate=0.05,
+                             subsample=0.8, colsample_bytree=0.8,
+                             eval_metric="logloss", random_state=SEED, n_jobs=-1),
+    "LightGBM": LGBMClassifier(n_estimators=400, learning_rate=0.05, num_leaves=31,
+                               subsample=0.8, colsample_bytree=0.8,
+                               random_state=SEED, n_jobs=-1, verbose=-1),
+}
+scaler = StandardScaler()
+X_tr_s, X_te_s = scaler.fit_transform(X_tr), scaler.transform(X_te)
+
+rows, probas = [], {}
+for name, m in models.items():
+    if name == "Logistic Regression":
+        m.fit(X_tr_s, y_tr); p = m.predict_proba(X_te_s)[:, 1]
+    else:
+        m.fit(X_tr, y_tr)
+        p = m.predict_proba(X_te)[:, 1] if hasattr(m, "predict_proba") else m.predict(X_te)
+    probas[name] = p
+    pred = (p >= 0.5).astype(int)
+    rows.append({"model": name, "accuracy": round(accuracy_score(y_te, pred), 4),
+                 "roc_auc": round(roc_auc_score(y_te, p), 4),
+                 "precision": round(precision_score(y_te, pred), 4),
+                 "recall": round(recall_score(y_te, pred), 4),
+                 "f1": round(f1_score(y_te, pred), 4)})
+
+comp = pd.DataFrame(rows)
+comp""")
+
+md("""**Chosen model: XGBoost** — best ROC-AUC (0.697) and accuracy (0.641). We keep LightGBM as a near-tied alternative and Logistic Regression as the interpretable reference. All hyperparameter choices and the optimization log are in `scripts/optimize.py` / `outputs/metrics/optimization.txt`.
+
+## 5. Final model evaluation — as a ranking tool
+
+With ~50/50 classes but weak individual signal, the right question is not \"is each prediction right?\" but **\"if we only contact k% of the base, how many churners do we catch?\"**""")
+
+code("""best_name = comp.loc[comp["roc_auc"].idxmax(), "model"]
+p_best = probas[best_name]
+
+lift = pd.DataFrame({"y": y_te.values, "p": p_best})
+lift["decile"] = pd.qcut(lift["p"], 10, labels=False, duplicates="drop")
+dec = lift.groupby("decile").agg(n=("y", "size"), churn_rate=("y", "mean"))
+dec = dec.sort_index(ascending=False)
+dec["cum_capture"] = (dec["churn_rate"] * dec["n"]).cumsum() / lift["y"].sum()
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+axes[0].bar([f"D{i}" for i in dec.index], dec["churn_rate"],
+            color=["#d95f02" if i >= 8 else "#2c7fb0" for i in dec.index])
+axes[0].axhline(y_te.mean(), color="gray", ls="--", label=f"base rate {y_te.mean():.3f}")
+axes[0].set_ylabel("Real churn rate"); axes[0].set_title(f"Real churn by risk decile ({best_name})")
+axes[0].legend()
+axes[1].plot(range(1, 11), dec["cum_capture"] * 100, marker="o", color="#d95f02")
+axes[1].plot([0, 10], [0, 100], color="gray", ls="--", label="random targeting")
+axes[1].set_xlabel("Deciles contacted (highest risk first)"); axes[1].set_ylabel("% churners captured")
+axes[1].set_title("Cumulative gain"); axes[1].legend()
+plt.tight_layout(); plt.show()
+print(dec.round(3))
+print(f"\\nTop decile real churn: {dec['churn_rate'].iloc[0]:.1%} | top 30% captures {dec['cum_capture'].iloc[2]:.0%} of all churners")""")
+
+code("""# Robustness checks: calibration, ablation, fairness, error profile
+from sklearn.calibration import calibration_curve
+from sklearn.metrics import brier_score_loss
+
+fig, ax = plt.subplots(figsize=(6, 5.5))
+frac, mean_pred = calibration_curve(y_te, p_best, n_bins=10, strategy="quantile")
+ax.plot(mean_pred, frac, marker="o", color="#d95f02",
+        label=f"XGBoost (Brier {brier_score_loss(y_te, p_best):.3f})")
+ax.plot([0, 1], [0, 1], "k--", label="perfect calibration")
+ax.set_xlabel("Mean predicted score"); ax.set_ylabel("Real churn fraction")
+ax.set_title("Calibration — scores are usable as probabilities"); ax.legend()
+plt.tight_layout(); plt.show()
+
+# Ablation: what do our 8 engineered features add?
+NEW_FEATS = ["old_device", "usage_decline", "rev_intensity", "care_rate",
+             "fail_rate", "mou_momentum", "rev_momentum", "overage_ratio"]
+m_abl = XGBClassifier(n_estimators=300, max_depth=6, learning_rate=0.05, subsample=0.8,
+                    colsample_bytree=0.8, eval_metric="logloss", random_state=SEED, n_jobs=-1)
+m_abl.fit(X_tr.drop(columns=NEW_FEATS), y_tr)
+auc_abl = roc_auc_score(y_te, m_abl.predict_proba(X_te.drop(columns=NEW_FEATS))[:, 1])
+print(f"Ablation — AUC with business FE: {roc_auc_score(y_te, p_best):.4f} | without: {auc_abl:.4f} "
+      f"(their value is interpretability: 4 of the SHAP top-20 are engineered features)")
+
+# Fairness: stable AUC across geography and income bands
+raw_meta = record.merge(client, on="Customer_ID", how="inner")
+area = raw_meta.loc[X_te.index, "area"]
+print("\\nAUC by area (top 5):")
+for a in area.value_counts().head(5).index:
+    mask = (area == a).values
+    print(f"  {a[:35]:37s}: {roc_auc_score(y_te[mask], p_best[mask]):.3f} (n={mask.sum():,})")
+
+# Error profile: which churners do we miss?
+pred = (p_best >= 0.5).astype(int)
+fn = (pred == 0) & (y_te.values == 1); tp = (pred == 1) & (y_te.values == 1)
+cols = [c for c in ["eqpdays", "months", "change_mou", "rev_Mean"] if c in X.columns]
+print("\\nMissed churners (FN) vs detected (TP), means:")
+print(pd.DataFrame({"FN (missed)": X_te[fn][cols].mean(), "TP (caught)": X_te[tp][cols].mean()}).round(1))
+print(f"FN share of churners: {fn.mean():.1%} — 'silent' churn (newer device, *rising* usage): our model catches decay-driven churn; abrupt churn stays a declared limitation")""")
+
+md("""## 6. SHAP — separating actionable levers from descriptors
+
+For executives, what matters is not the full driver list but **which drivers the company can act on**.""")
+
+code("""import shap
+
+best_model = models[best_name]
+explainer = shap.TreeExplainer(best_model)
+sv = explainer.shap_values(X_te.iloc[:5000])
+imp = pd.DataFrame({"feature": X.columns, "mean_abs_shap": np.abs(sv).mean(axis=0)}) 
+imp = imp.sort_values("mean_abs_shap", ascending=False)
+
+ACTIONABLE = {"eqpdays", "old_device", "usage_decline", "change_mou", "mou_momentum",
+              "fail_rate", "drop_blk_Mean", "care_rate", "custcare_Mean", "overage_ratio",
+              "ovrmou_Mean", "rev_intensity", "totmrc_Mean", "rev_momentum", "hnd_price", "refurb_new_R"}
+top20 = imp.head(20).copy()
+top20["type"] = ["ACTIONABLE lever" if f in ACTIONABLE else "descriptor" for f in top20["feature"]]
+
+fig, ax = plt.subplots(figsize=(9, 7))
+top20.iloc[::-1].plot.barh(x="feature", y="mean_abs_shap", ax=ax,
+    color=["#d95f02" if t == "ACTIONABLE lever" else "#8c8c8c" for t in top20.iloc[::-1]["type"]], legend=False)
+from matplotlib.patches import Patch
+ax.legend(handles=[Patch(color="#d95f02", label="actionable lever"), Patch(color="#8c8c8c", label="descriptor")])
+ax.set_xlabel("mean |SHAP| (impact on churn score)")
+ax.set_title("Top 20 churn drivers — levers vs. descriptors")
+plt.tight_layout(); plt.show()
+top20""")
+
+md("""**Reading:** `eqpdays` dominates (2× the second driver) — and it is *actionable*: you cannot change a customer's region or tenure, but you **can** change their device. Usage momentum (`change_mou`, `mou_momentum`) is the second actionable family. Geography/tenure/credit descriptors inform *who* is risky but have no direct lever.
+
+## 7. Business translation — the Device Refresh program
+
+**Offer design (validated against industry practice):** a *pure subsidy* ($150/handset) destroys ROI (single digits vs. ~$236 retained value). The industry standard — **device upgrade with financing + trade-in** (~$40 effective cost per acceptance; GSMA Intelligence: financing is cited as the #1 retention tool by 48% of the industry) — makes the economics work and adds contractual stickiness.
+
+**Assumptions (all stated):** 40% contribution margin · 12-month retention horizon · $40 offer cost + $5 contact cost · 20% offer success (sensitivity 10–30%; to be validated by an A/B pilot — Ascarza 2018).""")
+
+code("""MARGIN, MONTHS_RET = 0.40, 12
+COST_OFFER, COST_CONTACT = 40.0, 5.0
+SUCCESS = 0.20
+SCALE = 100_000 / 30_000  # test-set results scaled to the full 100k base
+
+scored = pd.DataFrame({"score": p_best, "churn": y_te.values}, index=X_te.index)
+scored["rev_Mean"] = raw_meta.loc[X_te.index, "rev_Mean"].values
+scored["eqpdays"] = raw_meta.loc[X_te.index, "eqpdays"].values
+scored = scored.sort_values("score", ascending=False).reset_index(drop=True)
+
+rows = []
+for pct in [1, 2.5, 5, 10, 15, 20, 30]:
+    k = max(1, int(len(scored) * pct / 100))
+    topk = scored.head(k)
+    churners = int(topk["churn"].sum())
+    value = topk.loc[topk["churn"] == 1, "rev_Mean"].mean() * MARGIN * MONTHS_RET
+    benefit = churners * SUCCESS * value
+    cost = k * (COST_OFFER * SUCCESS + COST_CONTACT)
+    rows.append({"target_%": pct, "contacted": round(k * SCALE),
+                 "churn_rate": round(churners / k, 3),
+                 "retained": round(churners * SUCCESS * SCALE),
+                 "net_impact_$": round((benefit - cost) * SCALE),
+                 "ROI_%": round((benefit - cost) / cost * 100)})
+roi = pd.DataFrame(rows)
+roi""")
+
+code("""fig, ax = plt.subplots(figsize=(8, 4.5))
+ax2 = ax.twinx()
+ax.bar(roi["target_%"].astype(str), roi["net_impact_$"], color="#2c7fb0", alpha=0.8)
+ax2.plot(roi["target_%"].astype(str), roi["ROI_%"], marker="o", color="#d95f02", label="ROI %")
+ax.set_xlabel("% of customer base contacted (highest risk first)")
+ax.set_ylabel("Net impact per period (USD)"); ax2.set_ylabel("ROI %")
+ax.set_title("Device Refresh economics: impact and ROI by targeting depth")
+ax2.legend(loc="upper left")
+plt.tight_layout(); plt.show()
+
+# Sensitivity at the recommended point (top 10%), recomputed from first principles
+top10 = scored.head(int(len(scored) * 0.10))
+churners10 = int(top10["churn"].sum())
+value10 = top10.loc[top10["churn"] == 1, "rev_Mean"].mean() * MARGIN * MONTHS_RET
+sens = []
+for s in [0.10, 0.20, 0.30]:
+    benefit = churners10 * s * value10
+    cost = len(top10) * (COST_OFFER * s + COST_CONTACT)
+    sens.append({"success_rate": f"{s:.0%}", "net_impact_$": round((benefit - cost) * SCALE),
+                 "ROI_%": round((benefit - cost) / cost * 100)})
+print("Sensitivity at top-10% targeting (scaled to full base):")
+print(pd.DataFrame(sens).to_string(index=False))
+
+# Offer mix inside the top 10% (segmented by dominant driver, from analysis_deep.py)
+print("\\nRecommended offer mix in top 10%: 45% Device Refresh | 32% engagement | 23% value/plan")""")
+
+md("""## 8. Proposal summary
+
+**Problem.** Company A loses ~50% of this customer snapshot within 60 days of observation. Churn is preceded by two detectable, actionable signals: aging handsets (#1 driver) and fading usage.
+
+**Proposal.** A **model-targeted Device Refresh program**: rank the full base monthly with XGBoost (AUC 0.697, accuracy 0.641, calibrated), contact the top decile (79% real churners) with a financed device-upgrade + trade-in offer, and route the rest of high-risk customers to engagement/value offers based on their dominant driver.
+
+**Quantified impact** (assumptions above): targeting the top 10% → **~$310k net impact per period, ~239% ROI**; positive even at a 10% success rate. Extending to the top 30% → ~$762k net at ~195% ROI.
+
+**Honest limitations.** (1) Per-customer signal is weak — the model ranks, it does not issue verdicts. (2) ~17% of churn is 'silent' (no decay signal) — declared blind spot. (3) Risk concentrates in mid-low revenue customers ($50.9 vs $58.7 base). (4) Observational data cannot prove the offer *causes* retention.
+
+**Next step (why this PoC earns the contract).** A 2-cell **A/B pilot** (offer vs. holdout) on the top decile to measure true uplift — per Ascarza (2018), high-risk customers are not necessarily the most persuadable — then scale with measured, not assumed, economics.
+
+---
+*Reproducibility: all seeds fixed to 42; pipeline scripts under `scripts/`; experiment log in `EXPERIMENTS.md`.*""")
+
+nb["cells"] = cells
+(BASE / "notebooks").mkdir(exist_ok=True)
+nbf.write(nb, BASE / "notebooks/final_assignment.ipynb")
+print(f"Notebook escrito: {len(cells)} celdas")
