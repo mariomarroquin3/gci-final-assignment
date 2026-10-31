@@ -16,8 +16,8 @@ Final capstone project for **GCI (Global Consumer Intelligence) World 2026**, Da
 | **XGBoost (chosen, in `models/`)** | **0.641** | **0.697** | **0.634** | **0.649** | **0.641** |
 | LightGBM | 0.638 | 0.696 | 0.631 | 0.652 | 0.641 |
 
-- The target is near 50/50 and per-customer signal is weak → the model is used as a **ranking tool**: the top risk decile contains **79.2% real churners** (84.7% in the top 5%).
-- **Economics** (assumptions stated in `outputs/metrics/roi_summary.txt`): targeting the top 10% yields **~$310k net impact per period, ~239% ROI**; robust to the worst-case success rate (108% ROI at 10% success).
+- The target is near 50/50 and per-customer signal is weak → the model is used as a **ranking tool**: the top risk decile contains **~79% real churners** (84.7% in the top 5%).
+- **Economics** (assumptions stated in `outputs/metrics/roi_summary.txt`): a fixed top-10% campaign yields **~$250k net per period, ~192% ROI on the balanced sample**, but loses money at realistic 2–6% churn (see `PROPOSAL.md`); the revised proposal uses profit-based targeting. On that balanced sample the case still shows +108% ROI at a 10% success rate.
 - Top SHAP drivers: `eqpdays` (handset age), `months` (tenure), `change_mou` (usage decline), `mou_momentum` (engineered).
 
 ## Final deliverables (`submissions/`)

@@ -372,17 +372,78 @@ print(pd.DataFrame(sens).to_string(index=False))
 # Offer mix inside the top 10% (segmented by dominant driver, from analysis_deep.py)
 print("\\nRecommended offer mix in top 10%: 45% Device Refresh | 32% engagement | 23% value/plan")""")
 
-md("""## 8. Proposal summary
+md("""### 7.1 Stress test: the sample is balanced, the real base is not
 
-**Problem.** Company A loses ~50% of this customer snapshot within 60 days of observation. Churn is preceded by two detectable, actionable signals: aging handsets (#1 driver) and fading usage.
+The tables above treat the sample's 49.6% churn as Company A's true churn rate. Operators typically lose 2–6% of subscribers per month (América Móvil Q2-2025: 6.1% Central America, 3.0% Mexico). The model's **TPR/FPR at each score cut-off do not depend on prevalence, but precision does**. We reweight to a given prevalence π:
 
-**Proposal.** A **model-targeted Device Refresh program**: rank the full base monthly with XGBoost (AUC 0.697, accuracy 0.641, calibrated), contact the top decile (79% real churners) with a financed device-upgrade + trade-in offer, and route the rest of high-risk customers to engagement/value offers based on their dominant driver.
+`contacted = N·(TPR·π + FPR·(1−π))`, `churners targeted = N·π·TPR`, `precision = π·TPR / contacted/N`.""")
 
-**Quantified impact** (assumptions above): targeting the top 10% → **~$310k net impact per period, ~239% ROI**; positive even at a 10% success rate. Extending to the top 30% → ~$762k net at ~195% ROI.
+code("""N_BASE = 100_000
+P_pos, P_neg = scored["churn"].sum(), (1 - scored["churn"]).sum()
+cum_tp = scored["churn"].cumsum().values
+cum_fp = (1 - scored["churn"]).cumsum().values
+cum_rev = (scored["rev_Mean"] * scored["churn"]).cumsum().values
 
-**Honest limitations.** (1) Per-customer signal is weak — the model ranks, it does not issue verdicts. (2) ~17% of churn is 'silent' (no decay signal) — declared blind spot. (3) Risk concentrates in mid-low revenue customers ($50.9 vs $58.7 base). (4) Observational data cannot prove the offer *causes* retention.
+rows = []
+for label, pi in [("sample as-is", scored["churn"].mean()), ("6.1% churn", 0.061), ("3.0% churn", 0.030), ("2.0% churn", 0.020)]:
+    for pct in [2.5, 5, 10, 20, 30]:
+        k = int(len(scored) * pct / 100)
+        tpr, fpr = cum_tp[k - 1] / P_pos, cum_fp[k - 1] / P_neg
+        contacted = N_BASE * (tpr * pi + fpr * (1 - pi))
+        churners = N_BASE * pi * tpr
+        value = cum_rev[k - 1] / cum_tp[k - 1] * MARGIN * MONTHS_RET
+        benefit = churners * SUCCESS * value
+        cost = contacted * (COST_OFFER * SUCCESS + COST_CONTACT)
+        rows.append({"churn": label, "target_%": pct, "precision": round(churners / contacted, 3),
+                     "net_impact_$": round(benefit - cost), "ROI_%": round((benefit - cost) / cost * 100)})
+prev = pd.DataFrame(rows)
+print(prev.pivot(index="target_%", columns="churn", values="net_impact_$")[["sample as-is", "6.1% churn", "3.0% churn", "2.0% churn"]])
+print("\\nPrecision at top 10%:", prev[prev["target_%"] == 10].set_index("churn")["precision"].to_dict())""")
 
-**Next step (why this PoC earns the contract).** A 2-cell **A/B pilot** (offer vs. holdout) on the top decile to measure true uplift — per Ascarza (2018), high-risk customers are not necessarily the most persuadable — then scale with measured, not assumed, economics.
+md("""**Reading:** the same fixed top-10% campaign that nets ~$250k on the balanced sample **loses money at 2–6% real churn**, because most contacted customers would have stayed (precision falls from 79% to 7–20%). The headline ROI therefore cannot be used as a forecast; it needs (a) Company A's true churn rate and (b) a smarter selection rule.""")
+
+md("""### 7.2 Profit-based targeting (Lemmens & Gupta)
+
+Instead of a fixed decile, contact customer *i* only if expected profit is positive:
+`EP_i = success · p_i · V_i − (success · offer_cost + contact_cost)` with `p_i` the prevalence-adjusted churn probability (odds shift, assuming the score is calibrated on the sample, Brier 0.2197) and `V_i = revenue · margin · 12 months`. Offer costs/success rates other than Device Refresh are **assumptions to be measured in the pilot**.""")
+
+code("""OFFERS = {"Device Refresh ($40, 20% success)": (40.0, 5.0, 0.20),
+          "Loyalty credit ($15, 15% success)": (15.0, 3.0, 0.15)}
+pi_s = scored["churn"].mean()
+odds_s = scored["score"].clip(1e-6, 1 - 1e-6) / (1 - scored["score"].clip(1e-6, 1 - 1e-6))
+V = scored["rev_Mean"].clip(lower=0) * MARGIN * MONTHS_RET
+res = []
+for pi in [0.061, 0.030]:
+    odds = odds_s * (pi / (1 - pi)) / (pi_s / (1 - pi_s))
+    p = odds / (1 + odds)
+    for name, (c_off, c_con, s) in OFFERS.items():
+        ep = s * p * V - (s * c_off + c_con)
+        sel = ep > 0
+        cost = (s * c_off + c_con) * sel.sum() * SCALE
+        res.append({"churn": f"{pi:.1%}", "offer": name, "contacted_%_of_base": round(100 * sel.sum() * SCALE / N_BASE, 1),
+                    "net_impact_$_per_30d": round(ep[sel].sum() * SCALE), "ROI_%": round(100 * ep[sel].sum() * SCALE / cost)})
+pd.DataFrame(res)""")
+
+md("""### 7.3 Why not the 85–90% accuracies reported in some papers?
+
+Some studies report 85–90% accuracy with GWO-attention-ConvLSTM or hybrid ensembles "depending on down-sampling/synthetic balancing". We reproduced the *setup* (not the architectures) on this data with `scripts/smote_leakage_experiment.py`: churners subsampled to 10%, then models trained under four protocols. Results are read from `outputs/metrics/smote_leakage.csv`.""")
+
+code("""leak = pd.read_csv(BASE / "outputs/metrics/smote_leakage.csv")
+leak[["scenario", "model", "test_churn_share", "majority_acc", "accuracy", "auc", "pr_auc", "recall_churn"]]""")
+
+md("""**Reading:** with an honest split the accuracy (0.900) equals the "always predict stay" baseline and AUC is 0.60–0.67. Applying SMOTE or duplication **before** the split lifts accuracy to 0.94–0.998 and AUC to 0.97–1.00 — the test set then contains synthetic or duplicated copies of training points. Those headline numbers measure leakage, not skill. Our target is already balanced, so no resampling is used, and ~0.70 AUC (confirmed by Optuna tuning and a 3-model blend) is the honest signal ceiling.
+
+## 8. Proposal summary
+
+**Problem.** Company A has no early-warning system for churn. In this balanced sample 49.6% of customers churn within 31–60 days, but that is *not* the true churn rate (industry: 2–6% per month). Churn is preceded by detectable, actionable signals: aging handsets (#1 driver), a spike at 11–13 months of tenure (62–65% vs 29–40% earlier) and fading or near-zero usage.
+
+**Proposal.** A **retention engine**: score the full base monthly with XGBoost (AUC 0.697, accuracy 0.641, calibrated), contact a customer only when expected profit is positive, and match the offer to the dominant driver (financed upgrade + trade-in for old handsets, renewal-window offer before month 11, low-cost reactivation for disengaged customers).
+
+**Quantified impact** (assumptions above, 100k base): on the balanced sample a fixed top-10% campaign shows ~$250k net / 192% ROI, but that **does not survive realistic churn** (−$17k at 6.1%, −$36k at 3.0%). With profit-based targeting at 6.1% churn: Device Refresh ~$25k net per 30 days (ROI ~49%), loyalty credit ~$54k (ROI ~70%); at 3.0% churn ~$3k–$9k.
+
+**Honest limitations.** (0) The true churn rate is unknown — the sample is balanced; ROI is shown at 3% and 6.1% and must be re-run with Company A's real figure. (1) Per-customer signal is weak — the model ranks, it does not issue verdicts. (2) ~17% of churn is 'silent' (no decay signal) — declared blind spot. (3) Risk concentrates in mid-low revenue customers ($50.9 vs $58.7 base). (4) Observational data cannot prove the offer *causes* retention.
+
+**Next step (why this PoC earns the contract).** A 2-cell **A/B pilot** (offer vs. no-contact holdout) on customers with EP > 0 — ~1,450 per arm detects a 4-point churn reduction (~5,800 for 2 points) — to measure true churn, uplift and cost per retained customer — per Ascarza (2018), high-risk customers are not necessarily the most persuadable — then scale with measured, not assumed, economics.
 
 ---
 *Reproducibility: all seeds fixed to 42; pipeline scripts under `scripts/`; experiment log in `EXPERIMENTS.md`.*""")
