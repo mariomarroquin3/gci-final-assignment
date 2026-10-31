@@ -2,6 +2,7 @@
   "model": "XGBoost classifier",
   "task": "Telecom customer churn (binary classification, ranking use case)",
   "framework": "xgboost 3.4.1",
+  "artifact": "xgboost_final.json (load with XGBClassifier().load_model)",
   "hyperparameters": {
     "objective": "binary:logistic",
     "base_score": null,
@@ -46,12 +47,22 @@
   },
   "data": "Company A telecom (GCI course): 100,000 customers, 228 features after FE; train/test 70/30 stratified, random_state=42",
   "metrics_test": {
-    "accuracy": 0.6406,
-    "roc_auc": 0.6973,
-    "precision": 0.6344,
-    "recall": 0.6486,
-    "f1": 0.6414,
-    "lift_top_decile_churn_rate": 0.792
+    "accuracy": 0.6382,
+    "roc_auc": 0.6978,
+    "precision": 0.6315,
+    "recall": 0.6485,
+    "f1": 0.6399,
+    "lift_top_decile_churn_rate": 0.789,
+    "bootstrap_95ci": {
+      "auc_ci": [
+        0.6918,
+        0.7033
+      ],
+      "top_decile_precision_ci": [
+        0.7753,
+        0.8055
+      ]
+    }
   },
   "features": [
     "rev_Mean",

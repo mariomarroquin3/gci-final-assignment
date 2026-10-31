@@ -16,8 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-BASE = Path(__file__).resolve().parent.parent
-MET = BASE / "outputs/metrics"
+from common import MET, load_test_scored, load_raw
 N, MARGIN, MONTHS = 100_000, 0.40, 12
 SCALE = N / 30_000
 PREVALENCE = {"6.1%": 0.061, "3.0%": 0.030, "2.0%": 0.020}
@@ -28,20 +27,8 @@ OFFERS = {  # (costo por aceptacion, costo de contacto, tasa de exito) - SUPUEST
 }
 
 
-def restore_test_index(scored, base):
-    """test_scored.parquet no guarda el indice original: se reconstruye con el mismo split de modeling.py."""
-    from sklearn.model_selection import train_test_split
-    mm = pd.read_parquet(base / "data/processed/model_matrix.parquet", columns=["churn"])
-    _, te = train_test_split(mm.index, test_size=0.30, stratify=mm["churn"], random_state=42)
-    assert len(te) == len(scored) and (mm.loc[te, "churn"].values == scored["churn"].values).all(), "split no coincide"
-    scored = scored.copy()
-    scored.index = te
-    return scored
-
-df = pd.read_parquet(BASE / "data/processed/test_scored.parquet")
-if (df.index == pd.RangeIndex(len(df))).all():
-    df = restore_test_index(df, BASE)
-raw = pd.read_parquet(BASE / "data/processed/merged_raw.parquet")
+df = load_test_scored()
+raw = load_raw()
 df["rev"] = raw.loc[df.index, "rev_Mean"].clip(lower=0).values
 pi_s = df["churn"].mean()
 score = df["score"].clip(1e-6, 1 - 1e-6)

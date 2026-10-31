@@ -1,0 +1,76 @@
+"""Shared paths, data loading and helpers for the pipeline scripts.
+
+Every script that needs the model matrix, the train/test split or the scored test set imports
+from here, so the split (70/30, stratified, seed 42) and the index handling are defined once.
+Scripts are run as `python scripts/<name>.py`, so `from common import ...` resolves to this file.
+"""
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import train_test_split
+
+SEED = 42
+TEST_SIZE = 0.30
+BASE = Path(__file__).resolve().parent.parent
+PROC = BASE / "data/processed"
+MET = BASE / "outputs/metrics"
+FIG = BASE / "outputs/figures/modeling"
+MODELS = BASE / "models"
+
+# Final XGBoost configuration, shared by modeling, train_final, shap_analysis and analysis_deep.
+XGB_PARAMS = dict(n_estimators=300, max_depth=6, learning_rate=0.05, subsample=0.8,
+                  colsample_bytree=0.8, eval_metric="logloss", random_state=SEED, n_jobs=-1)
+
+
+def load_model_matrix():
+    """Return (X, y) from data/processed/model_matrix.parquet (index = original row position)."""
+    df = pd.read_parquet(PROC / "model_matrix.parquet")
+    return df.drop(columns=["churn", "Customer_ID"]), df["churn"]
+
+
+def load_raw():
+    return pd.read_parquet(PROC / "merged_raw.parquet")
+
+
+def split(X, y):
+    """The one train/test split used everywhere. X_te.index are original row positions."""
+    return train_test_split(X, y, test_size=TEST_SIZE, stratify=y, random_state=SEED)
+
+
+def load_split():
+    X, y = load_model_matrix()
+    return split(X, y)
+
+
+def load_test_scored():
+    """Scored test set (columns: churn, score) indexed by the original customer row.
+
+    Older versions of modeling.py saved the file without the index. In that case the index is
+    rebuilt from the same split and the labels are checked against the model matrix.
+    """
+    scored = pd.read_parquet(PROC / "test_scored.parquet")
+    if (scored.index == pd.RangeIndex(len(scored))).all():
+        y = pd.read_parquet(PROC / "model_matrix.parquet", columns=["churn"])["churn"]
+        _, te = train_test_split(y.index, test_size=TEST_SIZE, stratify=y, random_state=SEED)
+        assert len(te) == len(scored) and (y.loc[te].values == scored["churn"].values).all(), \
+            "test_scored.parquet does not match the split: re-run modeling.py"
+        scored = scored.copy()
+        scored.index = te
+    return scored
+
+
+def bootstrap_ci(y, p, n_boot=500, seed=0, top_frac=0.10):
+    """95% bootstrap CIs for AUC and for the precision of the top `top_frac` of the ranking."""
+    y, p = np.asarray(y), np.asarray(p)
+    rng = np.random.RandomState(seed)
+    k = int(len(y) * top_frac)
+    aucs, tops = [], []
+    for _ in range(n_boot):
+        i = rng.randint(0, len(y), len(y))
+        aucs.append(roc_auc_score(y[i], p[i]))
+        tops.append(y[i][np.argsort(-p[i])][:k].mean())
+    q = [2.5, 97.5]
+    return {"auc_ci": [round(float(v), 4) for v in np.percentile(aucs, q)],
+            "top_decile_precision_ci": [round(float(v), 4) for v in np.percentile(tops, q)]}

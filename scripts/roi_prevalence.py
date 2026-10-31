@@ -22,9 +22,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-BASE = Path(__file__).resolve().parent.parent
-MET = BASE / "outputs/metrics"
-FIG = BASE / "outputs/figures/modeling"
+from common import BASE, MET, FIG, load_test_scored, load_raw
 
 N = 100_000
 MARGIN, MONTHS, COST_OFFER, COST_CONTACT = 0.40, 12, 40.0, 5.0
@@ -38,20 +36,8 @@ SCENARIOS = {  # prevalencia de churn por ventana de ~30 dias
 DEPTHS = [1, 2.5, 5, 10, 15, 20, 30, 50]  # % del ranking (en la muestra) usado como umbral
 
 
-def restore_test_index(scored, base):
-    """test_scored.parquet no guarda el indice original: se reconstruye con el mismo split de modeling.py."""
-    from sklearn.model_selection import train_test_split
-    mm = pd.read_parquet(base / "data/processed/model_matrix.parquet", columns=["churn"])
-    _, te = train_test_split(mm.index, test_size=0.30, stratify=mm["churn"], random_state=42)
-    assert len(te) == len(scored) and (mm.loc[te, "churn"].values == scored["churn"].values).all(), "split no coincide"
-    scored = scored.copy()
-    scored.index = te
-    return scored
-
-scored = pd.read_parquet(BASE / "data/processed/test_scored.parquet")
-if (scored.index == pd.RangeIndex(len(scored))).all():
-    scored = restore_test_index(scored, BASE)
-raw = pd.read_parquet(BASE / "data/processed/merged_raw.parquet")
+scored = load_test_scored()
+raw = load_raw()
 scored["rev_Mean"] = raw.loc[scored.index, "rev_Mean"].values
 scored = scored.sort_values("score", ascending=False).reset_index(drop=True)
 pi_sample = scored["churn"].mean()
@@ -100,6 +86,41 @@ lines.append("\nSensibilidad top10% por exito y escenario (neto USD / ROI%):\n")
 t = res[res.depth_pct == 10].pivot_table(index="scenario", columns="success",
                                          values=["net_impact", "roi_pct"], aggfunc="first")
 lines.append(t.to_string())
+
+# ---- Incertidumbre: bootstrap sobre los clientes del test + sensibilidad con ingreso acotado (p99) ----
+REV_CAP = float(raw["rev_Mean"].quantile(0.99))
+
+
+def net_at(sc, pi, depth, success, rev_cap=None):
+    sc = sc.sort_values("score", ascending=False)
+    k = int(len(sc) * depth / 100)
+    top = sc.head(k)
+    tp = top["churn"].sum()
+    tpr, fpr = tp / sc["churn"].sum(), (k - tp) / (1 - sc["churn"]).sum()
+    rev = top.loc[top["churn"] == 1, "rev_Mean"]
+    if rev_cap is not None:
+        rev = rev.clip(upper=rev_cap)
+    value = rev.mean() * MARGIN * MONTHS
+    contacted = N * (tpr * pi + fpr * (1 - pi))
+    return N * pi * tpr * success * value - contacted * (COST_OFFER * success + COST_CONTACT)
+
+
+raw_df = scored[["score", "churn", "rev_Mean"]].reset_index(drop=True)
+rng = np.random.RandomState(0)
+boots = [raw_df.iloc[rng.randint(0, len(raw_df), len(raw_df))] for _ in range(300)]
+ci_rows = []
+for scen, pi in SCENARIOS.items():
+    pi_eff = pi_sample if pi is None else pi
+    draws = [net_at(b, pi_eff, 10, 0.20) for b in boots]
+    ci_rows.append({"scenario": scen, "depth_pct": 10, "success": 0.20,
+                    "net_impact": round(net_at(raw_df, pi_eff, 10, 0.20)),
+                    "ci95_low": round(float(np.percentile(draws, 2.5))),
+                    "ci95_high": round(float(np.percentile(draws, 97.5))),
+                    "net_impact_rev_capped_p99": round(net_at(raw_df, pi_eff, 10, 0.20, REV_CAP))})
+ci = pd.DataFrame(ci_rows)
+ci.to_csv(MET / "roi_prevalence_ci.csv", index=False)
+lines.append(f"\nIncertidumbre top10%, exito 20% (bootstrap 300 sobre clientes del test; ingreso acotado a p99 = ${REV_CAP:,.0f}):\n")
+lines.append(ci.to_string(index=False))
 (MET / "roi_prevalence.txt").write_text("\n".join(lines))
 print("\n".join(lines))
 

@@ -1,0 +1,13 @@
+{
+  "auc_ci": [
+    0.6918,
+    0.7033
+  ],
+  "top_decile_precision_ci": [
+    0.7753,
+    0.8055
+  ],
+  "model": "XGBoost",
+  "test_auc": 0.6978,
+  "top_decile_precision": 0.789
+}

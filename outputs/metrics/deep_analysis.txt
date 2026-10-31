@@ -1,0 +1,36 @@
+== 1. Ablacion de las 8 features de negocio ==
+AUC con FE propio:    0.6978
+AUC sin FE propio:    0.6952
+Delta aportado:       +0.0026
+
+== 2. Calibracion ==
+Brier score base:       0.2197
+Brier score calibrado:  0.2197
+AUC calibrado:          0.6979 (ranking no cambia)
+
+== 3. Quienes son el top 10% de riesgo (n=3000) ==
+Churn real: 78.9%
+  equipo >400 dias: 46%
+  uso en caida >25%: 52%
+  ambas senales: 21%
+  rev_Mean medio: $51.1 (base: $58.7)
+  oferta Device Refresh: 46% | oferta engagement: 31% | oferta valor/plan: 23%
+
+== 4. Fairness: AUC por subgrupo ==
+  AUC NEW YORK CITY AREA                   : 0.717 (n=3,364)
+  AUC DC/MARYLAND/VIRGINIA AREA            : 0.708 (n=2,032)
+  AUC LOS ANGELES AREA                     : 0.701 (n=1,932)
+  AUC MIDWEST AREA                         : 0.703 (n=1,881)
+  AUC SOUTHWEST AREA                       : 0.683 (n=1,851)
+  AUC income <=5   : 0.701 (n=8,471)
+  AUC income 5-8   : 0.704 (n=10,690)
+  AUC income 8-12  : 0.703 (n=3,233)
+
+== 5. Errores: falsos negativos vs verdaderos positivos (medias) ==
+            FN (se escapan)  TP (detectados)
+eqpdays               339.1            464.8
+months                 19.0             19.1
+change_mou              7.5            -33.4
+rev_Mean               61.9             56.0
+
+FN totales: 5,226 de 14,869 churners (35.1%)

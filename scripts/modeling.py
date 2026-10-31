@@ -18,28 +18,25 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.dummy import DummyClassifier
 from sklearn.metrics import accuracy_score, roc_auc_score, precision_score, recall_score, f1_score
 from xgboost import XGBClassifier
+from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.pipeline import make_pipeline
+
+from common import SEED, BASE, XGB_PARAMS, load_model_matrix, split, bootstrap_ci
 from lightgbm import LGBMClassifier
 
-SEED = 42
-BASE = Path(__file__).resolve().parent.parent
 FIG = BASE / "outputs/figures/modeling"
 FIG.mkdir(parents=True, exist_ok=True)
 MET = BASE / "outputs/metrics"
 
-df = pd.read_parquet(BASE / "data/processed/model_matrix.parquet")
-X = df.drop(columns=["churn", "Customer_ID"])
-y = df["churn"]
-
-X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.30, stratify=y, random_state=SEED)
+X, y = load_model_matrix()
+X_tr, X_te, y_tr, y_te = split(X, y)
 print(f"train {X_tr.shape} / test {X_te.shape}")
 
 models = {
     "Baseline (moda)": DummyClassifier(strategy="most_frequent", random_state=SEED),
     "Logistic Regression": LogisticRegression(max_iter=2000, random_state=SEED),
     "Random Forest": RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=SEED),
-    "XGBoost": XGBClassifier(n_estimators=300, max_depth=6, learning_rate=0.05,
-                             subsample=0.8, colsample_bytree=0.8,
-                             eval_metric="logloss", random_state=SEED, n_jobs=-1),
+    "XGBoost": XGBClassifier(**XGB_PARAMS),
     "LightGBM": LGBMClassifier(n_estimators=400, learning_rate=0.05, num_leaves=31,
                                subsample=0.8, colsample_bytree=0.8,
                                random_state=SEED, n_jobs=-1, verbose=-1),
@@ -49,6 +46,15 @@ models = {
 scaler = StandardScaler()
 X_tr_s = scaler.fit_transform(X_tr)
 X_te_s = scaler.transform(X_te)
+
+# Model selection uses 5-fold CV on the TRAIN set only; the test set is scored once, after choosing.
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+cv_auc = {}
+for name, m in models.items():
+    est = make_pipeline(StandardScaler(), m) if name == "Logistic Regression" else m
+    s = cross_val_score(est, X_tr, y_tr, cv=cv, scoring="roc_auc")
+    cv_auc[name] = (float(s.mean()), float(s.std()))
+    print(f"{name:22s} CV AUC {s.mean():.4f} +/- {s.std():.4f}", flush=True)
 
 rows, probas = [], {}
 for name, m in models.items():
@@ -62,6 +68,8 @@ for name, m in models.items():
     pred = (p >= 0.5).astype(int)
     rows.append({
         "model": name,
+        "cv_auc_mean": round(cv_auc[name][0], 4),
+        "cv_auc_std": round(cv_auc[name][1], 4),
         "accuracy": round(accuracy_score(y_te, pred), 4),
         "roc_auc": round(roc_auc_score(y_te, p), 4),
         "precision": round(precision_score(y_te, pred), 4),
@@ -75,8 +83,8 @@ comp.to_csv(MET / "model_comparison.csv", index=False)
 print(comp.to_string(index=False))
 
 # ---------- Lift por decil (mejor modelo por AUC) ----------
-best = comp.loc[comp["roc_auc"].idxmax(), "model"]
-print(f"\nMejor modelo por AUC: {best}")
+best = comp.loc[comp["cv_auc_mean"].idxmax(), "model"]
+print(f"\nMejor modelo por CV-AUC (train): {best}")
 p_best = probas[best]
 
 lift = pd.DataFrame({"y": y_te.values, "p": p_best})
@@ -126,5 +134,10 @@ np.save(BASE / "data/processed/test_scores.npy", p_best)
 y_te.to_frame().assign(score=p_best).to_parquet(BASE / "data/processed/test_scored.parquet", index=True)
 with open(MET / "best_model.txt", "w") as f:
     f.write(best)
+ci = bootstrap_ci(y_te, p_best)
+ci.update({"model": best, "test_auc": round(float(roc_auc_score(y_te, p_best)), 4),
+           "top_decile_precision": round(float(dec.loc[dec.index.max(), "churn_rate"]), 4)})
+(MET / "best_model_ci.json").write_text(json.dumps(ci, indent=2))
+print("Test AUC 95% CI:", ci["auc_ci"], "| top-decile precision CI:", ci["top_decile_precision_ci"])
 
 print("\nArtefactos guardados en outputs/ y data/processed/")

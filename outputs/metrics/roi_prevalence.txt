@@ -26,3 +26,11 @@ Alta (6.1% - Centroamerica, America Movil Q2-25)     -20722  -16947  -13173     
 Baja (2.0%)                                          -32101  -42110  -52120     -81  -73  -69
 Media (3.0% - Mexico, America Movil Q2-25)           -29325  -35973  -42621     -72  -61  -55
 Muestra tal cual (49.6%)                              99900  249800  399700     111  192  235
+
+Incertidumbre top10%, exito 20% (bootstrap 300 sobre clientes del test; ingreso acotado a p99 = $228):
+
+                                        scenario  depth_pct  success  net_impact  ci95_low  ci95_high  net_impact_rev_capped_p99
+                        Muestra tal cual (49.6%)         10      0.2      249800    237729     265066                     247853
+Alta (6.1% - Centroamerica, America Movil Q2-25)         10      0.2      -16947    -20714     -11932                     -17187
+      Media (3.0% - Mexico, America Movil Q2-25)         10      0.2      -35973    -39663     -31421                     -36091
+                                     Baja (2.0%)         10      0.2      -42110    -45817     -37662                     -42189
