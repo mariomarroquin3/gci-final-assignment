@@ -21,14 +21,20 @@ Reweighting (`roi_prevalence.py`), 100k customers, 20% offer success, $40 offer:
 | 3.0% | 10.5% | −$36k | −61% |
 | 2.0% | 7.2% | −$42k | −73% |
 
+Uncertainty (bootstrap over the 30k test customers, 300 draws; `roi_prevalence_ci.csv`): the 95% interval
+of the top-10% net impact is $238k to $265k on the sample as-is and −$21k to −$12k at 6.1% churn, so the loss
+at realistic churn is not noise. Capping revenue at its 99th percentile ($228) moves the point estimates by
+less than 1–2%, so the heavy revenue tail is not what drives the result.
+
 **Conclusion:** "contact the top decile with a $40 device offer" only pays if churn is very high. The
 proposal must be reframed from *a fixed-depth campaign* to *value-based targeting with a measured pilot*.
 This is also a stronger story: it is exactly what Ascarza (2018) and Lemmens & Gupta recommend.
 
 ## 2. Revised proposal: a three-layer retention engine
 
-**Layer 1 — Score and rank (what the PoC proves).** XGBoost churn score (test AUC 0.697; blend 0.6997;
-~0.70 is the dataset's signal ceiling). The 85–90% accuracies reported in some papers do not transfer:
+**Layer 1 — Score and rank (what the PoC proves).** XGBoost churn score (test AUC 0.698, 95% CI 0.692–0.703;
+5-fold CV on train 0.694; tuned blend 0.6997, inside the CI; ~0.70 is the dataset's signal ceiling). At the 0.5 threshold the model
+misses 35% of churners, so it is a ranking tool, not a verdict. The 85–90% accuracies reported in some papers do not transfer:
 reproducing the SMOTE-before-split setup gives accuracy 0.94 / AUC 0.97 on the *same data* where the
 honest AUC is 0.67 (EXPERIMENTS #5).
 

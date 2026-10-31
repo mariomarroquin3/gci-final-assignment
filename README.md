@@ -30,26 +30,31 @@ Final capstone project for **GCI (Global Consumer Intelligence) World 2026**, Da
 
 ```
 .
-├── models/                 # final XGBoost model + model card (main branch deliverable)
-├── scripts/                # reproducible pipeline: EDA -> features -> modeling -> ROI -> SHAP
+├── models/                 # final XGBoost (xgboost_final.json, portable) + model card
+├── scripts/                # pipeline; common.py holds the shared split, loaders and bootstrap CIs
+├── tests/                  # sanity checks on the pipeline outputs and on the numbers quoted in the deck
 ├── notebooks/              # final submission notebook (end-to-end, rendered)
 ├── outputs/
 │   ├── figures/            # EDA + modeling charts
-│   └── metrics/            # model comparison, lift, ROI sweep, SHAP tables
-├── PLAN.md / RESEARCH.md / EXPERIMENTS.md   # working documents
-└── pyproject.toml          # uv-managed environment (pandas, sklearn, xgboost, lightgbm, shap)
+│   └── metrics/            # model comparison, lift, ROI (incl. prevalence stress test), SHAP tables
+├── submissions/            # deck PDF, executed notebook, reference list
+├── PLAN.md / RESEARCH.md / EXPERIMENTS.md / MARKET.md / PROPOSAL.md   # working documents
+├── pyproject.toml          # dependencies (dev extras: pytest, pymupdf)
+└── requirements-lock.txt   # versions used for the last full run (replace by `uv lock` -> uv.lock)
 ```
 
 ## Running it
 
 ```bash
-uv sync
-uv run python scripts/eda_full.py
-uv run python scripts/features.py
-uv run python scripts/modeling.py
-uv run python scripts/roi_model.py
-uv run python scripts/train_final.py
+uv sync                                   # or: pip install -r requirements-lock.txt
+python scripts/run_all.py --with-eda      # eda -> features -> modeling -> ... -> slides
+python scripts/run_all.py --from modeling # resume from a step; see the docstring for --with-optimize / --with-smote
+python scripts/build_notebook.py && jupyter nbconvert --to notebook --execute notebooks/final_assignment.ipynb --inplace
+pytest -q                                 # needs the pipeline outputs under data/processed (not versioned)
 ```
+
+Figures quoted in the deck and in the notebook text are read from `outputs/metrics/` by `scripts/deck_numbers.py`,
+so a re-run updates the narrative; `tests/test_pipeline.py` checks that the PDF contains them.
 
 > **Data note.** The dataset (`Client.csv`, `Record.csv`, ~100k customers × 100 columns) is provided by the GCI course under data-protection terms and is **not redistributed** here. Place it under `data/raw/` to reproduce.
 
