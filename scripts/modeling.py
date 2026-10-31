@@ -123,7 +123,7 @@ plt.close(fig)
 
 # ---------- Guardar scores para ROI ----------
 np.save(BASE / "data/processed/test_scores.npy", p_best)
-y_te.to_frame().assign(score=p_best).to_parquet(BASE / "data/processed/test_scored.parquet", index=False)
+y_te.to_frame().assign(score=p_best).to_parquet(BASE / "data/processed/test_scored.parquet", index=True)
 with open(MET / "best_model.txt", "w") as f:
     f.write(best)
 
