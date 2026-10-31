@@ -1,0 +1,9 @@
+scenario,model,test_churn_share,majority_acc,accuracy,auc,pr_auc,recall_churn
+A. Sin balanceo (honesto),XGBoost,0.1,0.9,0.9,0.669,0.193,0.01
+A. Sin balanceo (honesto),Random Forest,0.1,0.9,0.9,0.632,0.16,0.002
+B. SMOTE solo en train (honesto),XGBoost,0.1,0.9,0.9,0.668,0.191,0.004
+B. SMOTE solo en train (honesto),Random Forest,0.1,0.9,0.9,0.602,0.144,0.0
+C. SMOTE antes del split (FUGA),XGBoost,0.5,0.5,0.943,0.965,0.975,0.885
+C. SMOTE antes del split (FUGA),Random Forest,0.5,0.5,0.942,0.973,0.98,0.885
+D. Duplicar antes del split (FUGA),XGBoost,0.5,0.5,0.814,0.898,0.89,0.866
+D. Duplicar antes del split (FUGA),Random Forest,0.5,0.5,0.998,1.0,1.0,0.998
