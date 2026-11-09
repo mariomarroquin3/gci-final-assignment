@@ -26,6 +26,8 @@ STEPS = [  # (name, script, opt-in flag or None)
     ("roi_prevalence", "roi_prevalence.py", None),
     ("roi_profit", "roi_profit_targeting.py", None),
     ("smote", "smote_leakage_experiment.py", "--with-smote"),
+    ("segments", "segment_signals.py", None),
+    ("insights", "insights.py", None),
     ("figures", "figures_en.py", None),
     ("slides", "build_slides.py", None),
 ]

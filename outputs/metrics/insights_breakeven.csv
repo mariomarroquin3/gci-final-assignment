@@ -1,0 +1,17 @@
+prevalence,offer,churn_assumed,p,breakeven_monthly_revenue
+0.061,Renewal credit,segment-average churn,0.108,67.7
+0.061,Renewal credit,top-quintile churn,0.159,46.0
+0.061,Device Refresh,segment-average churn,0.084,160.9
+0.061,Device Refresh,top-quintile churn,0.159,85.4
+0.061,Reactivation credit,segment-average churn,0.145,50.4
+0.061,Reactivation credit,top-quintile churn,0.159,46.0
+0.061,Loyalty credit (EP>0 only),segment-average churn,0.055,131.6
+0.061,Loyalty credit (EP>0 only),top-quintile churn,0.159,46.0
+0.03,Renewal credit,segment-average churn,0.056,130.9
+0.03,Renewal credit,top-quintile churn,0.084,87.1
+0.03,Device Refresh,segment-average churn,0.042,319.1
+0.03,Device Refresh,top-quintile churn,0.084,161.7
+0.03,Reactivation credit,segment-average churn,0.079,92.4
+0.03,Reactivation credit,top-quintile churn,0.084,87.1
+0.03,Loyalty credit (EP>0 only),segment-average churn,0.028,264.2
+0.03,Loyalty credit (EP>0 only),top-quintile churn,0.084,87.1

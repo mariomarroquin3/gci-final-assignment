@@ -113,7 +113,57 @@ def build():
 
     # Pilot sizing: assumes ~18% churn in the contacted group (precision of the targeting at 6.1% churn is ~20%)
     N["n4"], N["n2"] = f"{n_per_arm(0.18, 0.04):,}", f"{n_per_arm(0.18, 0.02):,}"
+    N.update(_insights())
     return N
+
+
+def _insights():
+    """Numbers from insights.py (renewal cliff, value, cost of inaction, handset, playbook)."""
+    I = {}
+    heat = pd.read_csv(MET / "insights_renewal_heatmap.csv")
+    h = heat.set_index(["tenure_band", "device_band"]).churn_rate
+    ten = heat[heat.tenure_band == "11-13"]
+    I["cliff_min"], I["cliff_max"] = pct(ten.churn_rate.min()), pct(ten.churn_rate.max())
+    I["cliff_newest"] = pct(h[("11-13", heat.device_band.iloc[0])])
+    I["cliff_share"] = pct(ten.n.sum() / heat.n.sum())
+    seg = pd.read_csv(MET / "segment_signals.csv")
+    w = seg[(seg.signal == "tenure_window") & (seg.segment == "months 11-13")].iloc[0]
+    I["cliff_churn"] = pct(w.churn_rate)
+
+    rc = pd.read_csv(MET / "insights_revenue_churn.csv").set_index("Unnamed: 0")["value"]
+    I["rev_churners"], I["rev_stayers"] = f"${rc['mean_rev_churners']:.0f}", f"${rc['mean_rev_stayers']:.0f}"
+    tiers = pd.read_csv(MET / "insights_value_tiers.csv").set_index("rev")
+    I["tier_low_rev"], I["tier_high_rev"] = f"${tiers.loc['Low value', 'mean_revenue']:.0f}", f"${tiers.loc['High value', 'mean_revenue']:.0f}"
+    I["tier_x"] = f"{tiers.loc['High value', 'mean_revenue'] / tiers.loc['Low value', 'mean_revenue']:.1f}×"
+    I["tier_low_churn"], I["tier_high_churn"] = pct(tiers.loc["Low value", "churn_rate"]), pct(tiers.loc["High value", "churn_rate"])
+
+    coi = pd.read_csv(MET / "insights_cost_of_inaction.csv").set_index("monthly_churn")
+    for key, pi in (("hi", 0.061), ("mid", 0.03)):
+        I[f"coi_{key}_cust"] = f"{coi.loc[pi, 'customers_lost_per_month']:,.0f}"
+        I[f"coi_{key}_month"] = usd(coi.loc[pi, "revenue_leaving_per_month"])
+        I[f"coi_{key}_year"] = f"${coi.loc[pi, 'annualized_revenue_leaving'] / 1e6:.1f}M"
+
+    thr = pd.read_csv(MET / "insights_device_threshold.csv").set_index("Unnamed: 0")["value"]
+    I["dev_threshold"] = f"{thr['eqpdays_threshold_above_base']:.0f}"
+    hand = pd.read_csv(MET / "insights_handset.csv").set_index(["group", "segment"]).churn_rate
+    I["price_low"], I["price_high"] = pct(hand[("handset_price", "<= $30")]), pct(hand[("handset_price", "> $150")])
+    I["refurb"], I["new_hand"] = pct(hand[("handset_type", "refurbished")]), pct(hand[("handset_type", "new")])
+
+    play = pd.read_csv(MET / "insights_playbook.csv").set_index("segment")
+    I["play"] = {}
+    for name, r in play.iterrows():
+        I["play"][name] = {"offer": r["offer"], "share": pct(r["pct_of_base"]), "churn": pct(r["churn_rate_sample"]),
+                           "rev": f"${r['mean_revenue']:.0f}", "adj61": pct(r["churn_adj_6.1%"], 1),
+                           "net61": usd(r["net_per_30d_6.1%"]), "roi61": f"{r['roi_pct_6.1%']:.0f}%",
+                           "contact61": pct(r["contacted_pct_of_segment_6.1%"])}
+    I["play_total61"] = usd(play["net_per_30d_6.1%"].sum())
+    I["play_total30"] = usd(play["net_per_30d_3.0%"].sum())
+    be = pd.read_csv(MET / "insights_breakeven.csv")
+    def be_rev(offer, churn, prev=0.061):
+        return f"${be[(be.offer == offer) & (be.churn_assumed == churn) & (be.prevalence == prev)].breakeven_monthly_revenue.iloc[0]:.0f}"
+    I["be_device"], I["be_device_top"] = be_rev("Device Refresh", "segment-average churn"), be_rev("Device Refresh", "top-quintile churn")
+    I["be_renewal"], I["be_renewal_top"] = be_rev("Renewal credit", "segment-average churn"), be_rev("Renewal credit", "top-quintile churn")
+    return I
 
 
 N = build()

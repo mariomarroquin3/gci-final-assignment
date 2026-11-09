@@ -69,6 +69,21 @@ def test_deck_numbers_appear_in_pdf():
         pytest.skip("deck not built")
     from deck_numbers import N
     text = " ".join(" ".join(page.get_text().split()) for page in fitz.open(pdf))
-    for key in ["auc", "top10", "asis_net", "hi_net", "mid_net", "t24_old", "t24_new", "t11_13", "low_use"]:
+    for key in ["auc", "top10", "asis_net", "hi_net", "mid_net", "t24_old", "t24_new", "t6_10", "low_use"]:
         assert N[key] in text, f"{key}={N[key]} not found in the deck: rebuild with build_slides.py"
     assert N["dr61"]["net"] in text and N["lc61"]["net"] in text
+    for key in ["cliff_churn", "cliff_newest", "rev_churners", "rev_stayers", "tier_x", "coi_hi_month", "play_total61",
+                "be_device", "be_renewal", "price_low", "price_high"]:
+        assert N[key] in text, f"{key}={N[key]} not found in the deck"
+
+
+def test_insights_outputs_are_consistent():
+    heat = pd.read_csv(MET / "insights_renewal_heatmap.csv")
+    assert heat.n.sum() <= 100_000 and heat.churn_rate.between(0, 1).all()
+    play = pd.read_csv(MET / "insights_playbook.csv")
+    assert abs(play.pct_of_base.sum() - 1) < 1e-6, "playbook segments must be mutually exclusive and exhaustive"
+    cost = pd.read_csv(MET / "insights_cost_of_inaction.csv")
+    assert cost.revenue_leaving_per_month.is_monotonic_increasing
+    be = pd.read_csv(MET / "insights_breakeven.csv")
+    top = be[(be.prevalence == 0.061) & (be.churn_assumed == "top-quintile churn")]
+    assert (top.breakeven_monthly_revenue > 0).all()
