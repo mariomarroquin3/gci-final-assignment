@@ -141,6 +141,18 @@ Churners' recent minutes dropped **−22.8%** vs their own 3-month baseline (sta
 
 **Business reading:** churn in this base is *baked in over time* — aging devices and fading engagement — which means it can be **detected early and acted upon**. That is the core of our proposal (Section 7).""")
 
+md("""### 2.1 Two mechanisms inside "device age" (from `scripts/insights.py`)
+
+Crossing tenure with device age separates a **renewal cliff** (months 11-13) from **handset-age decay** among long-tenure customers.""")
+
+code("""heat = pd.read_csv(BASE / "outputs/metrics/insights_renewal_heatmap.csv")
+print("Churn rate by tenure band (rows) and device-age quartile (columns):")
+print(heat.pivot(index="tenure_band", columns="device_band", values="churn_rate").round(3))
+print("\nCustomers per cell:")
+print(heat.pivot(index="tenure_band", columns="device_band", values="n"))""")
+
+md("""**Reading:** customers in months 11-13 (<<cliff_share>> of the base) churn at <<cliff_churn>> **even with the newest handsets (<<cliff_newest>>)**, so this is a contract-end effect (hypothesis), not a device problem. Among customers with 24+ months, churn rises from <<t24_new>> (newest handsets) to <<t24_old>> (oldest): the device-age mechanism. Two mechanisms call for two offers.""")
+
 md("""## 3. Feature engineering — hypothesis-driven
 
 | Feature | Hypothesis |
@@ -447,13 +459,29 @@ Some studies report 85–90% accuracy with GWO-attention-ConvLSTM or hybrid ense
 code("""leak = pd.read_csv(BASE / "outputs/metrics/smote_leakage.csv")
 leak[["scenario", "model", "test_churn_share", "majority_acc", "accuracy", "auc", "pr_auc", "recall_churn"]]""")
 
-md("""**Reading:** with an honest split the accuracy equals the "always predict stay" baseline and AUC is <<honest_auc>> (XGBoost). Applying SMOTE or duplication **before** the split lifts accuracy to <<smote_acc>> (XGBoost; 0.998 with duplication + Random Forest) and AUC to <<smote_auc>>–1.00 — the test set then contains synthetic or duplicated copies of training points. Those headline numbers measure leakage, not skill. Our target is already balanced, so no resampling is used, and ~0.70 AUC (confirmed by Optuna tuning and a 3-model blend) is the honest signal ceiling.
+md("""**Reading:** with an honest split the accuracy equals the "always predict stay" baseline and AUC is <<honest_auc>> (XGBoost). Applying SMOTE or duplication **before** the split lifts accuracy to <<smote_acc>> (XGBoost; 0.998 with duplication + Random Forest) and AUC to <<smote_auc>>–1.00 — the test set then contains synthetic or duplicated copies of training points. Those headline numbers measure leakage, not skill. Our target is already balanced, so no resampling is used, and ~0.70 AUC (confirmed by Optuna tuning and a 3-model blend) is the honest signal ceiling.""")
 
-## 8. Proposal summary
+md("""### 7.4 Churn is value-neutral; segment playbook (from `scripts/insights.py`)
 
-**Problem.** Company A has no early-warning system for churn. In this balanced sample 49.6% of customers churn within 31–60 days, but that is *not* the true churn rate (industry: 2–6% per month). Churn is preceded by detectable, actionable signals: aging handsets (#1 driver), a spike at 11–13 months of tenure (<<t11_13>> vs <<t6_10>> earlier) and fading or near-zero usage.
+Churners pay <<rev_churners>> on average vs <<rev_stayers>> for stayers, and churn is flat across revenue tiers (<<tier_low_churn>> low tier vs <<tier_high_churn>> high tier, with <<tier_x>> the revenue). So the budget has to follow value. Segments below are mutually exclusive, checked in this order; churn probabilities are prior-shifted to 6.1% monthly churn.""")
 
-**Proposal.** A **retention engine**: score the full base monthly with XGBoost (AUC <<auc>>, accuracy <<acc>>, calibrated), contact a customer only when expected profit is positive, and match the offer to the dominant driver (financed upgrade + trade-in for old handsets, renewal-window offer before month 11, low-cost reactivation for disengaged customers).
+code("""play = pd.read_csv(BASE / "outputs/metrics/insights_playbook.csv").set_index("segment")
+cols = ["offer", "pct_of_base", "churn_rate_sample", "churn_adj_6.1%", "mean_revenue", "net_per_30d_6.1%", "roi_pct_6.1%", "net_per_30d_3.0%"]
+print(play.loc[["Renewal window (months 11-13)", "Near-zero usage", "Aged handset (> 540d)", "Rest of base"], cols].round(3).to_string())
+print("\nTotal net per 30 days (100k customers): 6.1% churn $%s | 3.0% churn $%s" % (
+    f"{play['net_per_30d_6.1%'].sum():,.0f}", f"{play['net_per_30d_3.0%'].sum():,.0f}"))
+
+be = pd.read_csv(BASE / "outputs/metrics/insights_breakeven.csv")
+print("\nBreak-even monthly revenue for expected profit > 0 (6.1% churn):")
+print(be[be.prevalence == 0.061][["offer", "churn_assumed", "p", "breakeven_monthly_revenue"]].to_string(index=False))""")
+
+md("""**Reading:** a $15 renewal credit pays for customers paying at least <<be_renewal>>/month (<<be_renewal_top>> in the top-risk quintile); a $40 device offer needs <<be_device>>/month (<<be_device_top>> in the top-risk quintile). Handset subsidies are a premium-tier tool, while renewal and reactivation credits are the volume lever. Total: +<<play_total61>> net per 30 days at 6.1% churn (+<<play_total30>> at 3.0%), offer costs and success rates being assumptions for the pilot.""")
+
+md("""## 8. Proposal summary
+
+**Problem.** Company A has no early-warning system for churn. In this balanced sample 49.6% of customers churn within 31–60 days, but that is *not* the true churn rate (industry: 2–6% per month). Churn has two distinct mechanisms: a renewal cliff at 11–13 months of tenure (<<cliff_churn>>, <<cliff_newest>> even with the newest handsets) and handset-age decay among long-tenure customers (<<t24_new>> to <<t24_old>>), plus near-zero usage. Network quality, overage and care calls do not separate churn.
+
+**Proposal.** A **retention engine**: score the full base monthly with XGBoost (AUC <<auc>>, accuracy <<acc>>, calibrated), contact a customer only when expected profit is positive, and match the offer to the dominant driver: a renewal credit before month 11 (the largest pool of avoidable churn), low-cost reactivation for disengaged customers, and handset offers only for valuable customers with old handsets (break-even <<be_device>>/month). Segment playbook: +<<play_total61>> net per 30 days at 6.1% churn.
 
 **Quantified impact** (assumptions above, 100k base): on the balanced sample a fixed top-10% campaign shows ~<<asis_net>> net / <<asis_roi>> ROI, but that **does not survive realistic churn** (<<hi_net>> at 6.1%, <<mid_net>> at 3.0%). With profit-based targeting at 6.1% churn: Device Refresh ~<<dr61.net>> net per 30 days (ROI ~<<dr61.roi>>), loyalty credit ~<<lc61.net>> (ROI ~<<lc61.roi>>); at 3.0% churn ~<<dr30.net>>–<<lc30.net>>.
 

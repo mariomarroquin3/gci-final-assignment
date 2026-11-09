@@ -107,8 +107,8 @@ rp = rp[rp["success"] == 0.20]
 pt = pd.read_csv(os.path.join(MET, "roi_profit_targeting.csv"))
 fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.6, 4.4))
 for scen, lbl, c in [("Muestra tal cual (49.6%)", "Sample as-is (49.6% churn)", GREY),
-                     ("Alta (6.1% - Centroamerica, America Movil Q2-25)", "6.1% churn (Central America)", ORANGE),
-                     ("Media (3.0% - Mexico, America Movil Q2-25)", "3.0% churn (Mexico)", BLUE)]:
+                     ("Alta (6.1% - Centroamerica, America Movil Q2-25)", "6.1% churn (high-end benchmark)", ORANGE),
+                     ("Media (3.0% - Mexico, America Movil Q2-25)", "3.0% churn (mid benchmark)", BLUE)]:
     s_ = rp[rp["scenario"] == scen]
     a1.plot(s_["depth_pct"], s_["net_impact"] / 1e3, marker="o", ms=4, label=lbl, color=c)
 a1.axhline(0, color="black", lw=0.8)
