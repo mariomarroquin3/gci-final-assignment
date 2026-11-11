@@ -280,7 +280,7 @@ add_image(fig, os.path.join(FIG, "slides", "shap_importance.png"), 0.03, 0.80, 0
 bullets(fig, [
     ("What moves the score most: " + ", ".join(N['shap_plain']) + ".", {}),
     (f"A model with only the 10 strongest variables reaches AUC {N['k10_auc']} vs {N['full_cv_auc']} with all 228 "
-     f"({N['k10_share']} of it), and the same top-decile precision: {N['k10_top']} vs {N['full_top']} (5-fold CV).", {}),
+     f"({N['k10_share']} of it), and almost the same top-decile precision: {N['k10_top']} vs {N['full_top']} (5-fold CV).", {}),
     (f"The same {N['k10_stable']} variables are selected in every fold: handset, tenure, usage trend and plan data "
      "that any operator already has in billing.", {}),
     (f"Extra contract-cycle features add nothing ({N['cycle_delta']} AUC): the model already sees the renewal cliff.", {}),

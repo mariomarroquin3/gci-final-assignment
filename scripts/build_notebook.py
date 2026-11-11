@@ -489,7 +489,7 @@ bm = pd.read_csv(BASE / "outputs/metrics/churn_by_tenure_month.csv").set_index("
 print("\nChurn around the first and second contract anniversaries:")
 print(bm.loc[[10, 11, 12, 13, 14, 22, 23, 24, 25, 26]].round(3).T.to_string())""")
 
-md("""**Reading:** ten variables reach AUC <<k10_auc>> vs <<full_cv_auc>> with all 228 (<<k10_share>> of it) and the same top-decile precision (<<k10_top>> vs <<full_top>>); the same <<k10_stable>> variables are chosen in every fold. Five variables are not enough (AUC <<k5_auc>>). Contract-cycle features change AUC by <<cycle_delta>>, i.e. nothing, and there is no second cliff at months 23–25 (<<second_cliff>>): the renewal cliff is a one-time event the model already captures. For the pilot, a 10-variable scorecard is enough.""")
+md("""**Reading:** ten variables reach AUC <<k10_auc>> vs <<full_cv_auc>> with all 228 (<<k10_share>> of it) and almost the same top-decile precision (<<k10_top>> vs <<full_top>>); the same <<k10_stable>> variables are chosen in every fold. Five variables are not enough (AUC <<k5_auc>>). Contract-cycle features change AUC by <<cycle_delta>>, i.e. nothing, and there is no second cliff at months 23–25 (<<second_cliff>>): the renewal cliff is a one-time event the model already captures. For the pilot, a 10-variable scorecard is enough.""")
 
 md("""## 8. Proposal summary
 
