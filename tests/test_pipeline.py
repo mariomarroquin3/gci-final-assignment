@@ -73,7 +73,7 @@ def test_deck_numbers_appear_in_pdf():
         assert N[key] in text, f"{key}={N[key]} not found in the deck: rebuild with build_slides.py"
     assert N["dr61"]["net"] in text and N["lc61"]["net"] in text
     for key in ["cliff_churn", "cliff_newest", "rev_churners", "rev_stayers", "tier_x", "coi_hi_month", "play_total61",
-                "be_device", "be_renewal", "price_low", "price_high"]:
+                "be_device", "be_renewal", "price_low", "price_high", "k10_auc", "full_cv_auc", "k10_top", "second_cliff"]:
         assert N[key] in text, f"{key}={N[key]} not found in the deck"
 
 
@@ -87,3 +87,10 @@ def test_insights_outputs_are_consistent():
     be = pd.read_csv(MET / "insights_breakeven.csv")
     top = be[(be.prevalence == 0.061) & (be.churn_assumed == "top-quintile churn")]
     assert (top.breakeven_monthly_revenue > 0).all()
+
+
+def test_parsimony_is_monotone_and_small_model_is_close():
+    ps = pd.read_csv(MET / "parsimony_summary.csv").set_index("variant")
+    topk = ps[ps.index.str.startswith("top")].sort_values("n_features")
+    assert topk.auc.is_monotonic_increasing
+    assert ps.loc["full", "auc"] - ps.loc["top-10", "auc"] < 0.02

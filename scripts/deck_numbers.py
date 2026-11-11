@@ -10,7 +10,7 @@ import re
 
 import pandas as pd
 
-from common import MET, MODELS
+from common import MET, MODELS, plain
 
 BENCHMARK_AUC = 0.691  # public solution for this dataset (diegoarz02/GCI-Final-Telecom-Churn), external
 
@@ -67,6 +67,7 @@ def build():
 
     s = shap.set_index("feature").mean_abs_shap
     N["shap"] = {k: f"{s[k]:.3f}" for k in ["eqpdays", "months", "change_mou", "mou_momentum"] if k in s.index}
+    N["shap_plain"] = [plain(k).lower() for k in list(s.index[:4])]
 
     def prev_row(scen_prefix, depth=10, success=0.20):
         r = prev[prev.scenario.str.startswith(scen_prefix) & (prev.depth_pct == depth) & (prev.success == success)]
@@ -162,6 +163,17 @@ def _insights():
     def be_rev(offer, churn, prev=0.061):
         return f"${be[(be.offer == offer) & (be.churn_assumed == churn) & (be.prevalence == prev)].breakeven_monthly_revenue.iloc[0]:.0f}"
     I["be_device"], I["be_device_top"] = be_rev("Device Refresh", "segment-average churn"), be_rev("Device Refresh", "top-quintile churn")
+    ps = pd.read_csv(MET / "parsimony_summary.csv").set_index("variant")
+    I["k10_auc"], I["full_cv_auc"] = f"{ps.loc['top-10', 'auc']:.3f}", f"{ps.loc['full', 'auc']:.3f}"
+    I["k10_top"], I["full_top"] = pct(ps.loc["top-10", "top_decile_precision"], 1), pct(ps.loc["full", "top_decile_precision"], 1)
+    I["k10_share"] = pct(ps.loc["top-10", "auc"] / ps.loc["full", "auc"])
+    I["k5_auc"] = f"{ps.loc['top-5', 'auc']:.3f}"
+    I["cycle_delta"] = f"{ps.loc['cycle', 'delta_vs_full']:+.4f}"
+    tf = pd.read_csv(MET / "parsimony_top_features.csv")
+    I["k10_stable"] = str(int((tf.folds_selected == tf.folds_selected.max()).sum()))
+    bm = pd.read_csv(MET / "churn_by_tenure_month.csv").set_index("months").churn_rate
+    second = bm.loc[23:25]
+    I["second_cliff"] = f"{100 * second.min():.0f}–{100 * second.max():.0f}%"
     I["be_renewal"], I["be_renewal_top"] = be_rev("Renewal credit", "segment-average churn"), be_rev("Renewal credit", "top-quintile churn")
     return I
 

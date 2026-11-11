@@ -91,6 +91,11 @@ The last row is a finding worth showing: the intuitive story ("bad network → c
    +$21k (ROI 79%), near-zero usage +$2k, aged handset +$3k, rest of base (EP > 0 only) +$22k, total
    about +$48k per 30 days at 6.1% churn and +$8k at 3.0%.
 
+7. **A 10-variable scorecard is enough.** The 10 strongest variables (handset age, tenure, usage trend, plan fee,
+   bill and handset price) reach AUC 0.683 vs 0.697 with all 228 and the same top-decile precision (78.3% vs
+   79.0%); the same 10 are selected in every CV fold. Contract-cycle features add nothing (−0.0003) and there is
+   no second cliff at months 23–25 (48–52%), so the renewal cliff is a one-time event (`scripts/parsimony_cv.py`).
+
 The out-of-fold scores used for the segment tables come from a 5-fold model, so every score was produced by a
 model that had not seen that customer.
 

@@ -74,6 +74,15 @@ def panel(fig, x, y, w, h, title, body, tcolor=ACCENT, fs_title=12.5, fs_body=11
         fig.text(x + 0.012, yy, ln, fontsize=fs_body, color=INK, ha="left", va="top")
         yy -= 0.0285
 
+def takeaway(fig, text):
+    """One-line 'so what' strip at the bottom of a slide."""
+    fig.patches.append(plt.Rectangle((0.055, 0.075), 0.89, 0.062, transform=fig.transFigure,
+                                     facecolor="#e8f0fe", edgecolor="none"))
+    fig.patches.append(plt.Rectangle((0.055, 0.075), 0.006, 0.062, transform=fig.transFigure,
+                                     facecolor=ACCENT, edgecolor="none"))
+    fig.text(0.072, 0.106, "So what:", fontsize=11.5, color=ACCENT, fontweight="bold", ha="left", va="center")
+    fig.text(0.135, 0.106, text, fontsize=11.5, color=INK, ha="left", va="center")
+
 def big_number(fig, x, y, num, label, color=ACCENT, fs_num=30, fs_lab=10.5, wrap=30):
     fig.text(x, y, num, fontsize=fs_num, color=color, fontweight="bold", ha="left", va="top")
     for i, ln in enumerate(textwrap.wrap(label, wrap)):
@@ -142,16 +151,17 @@ fig = new_page(pdf, "Why retention: a leaking base in a saturated market", kicke
 big_number(fig, 0.06, 0.78, "2.6–6.1%", "monthly churn across one large operator's markets (América Móvil Q2-2025) [6]", RED)
 big_number(fig, 0.36, 0.78, "4.2 yrs", "average handset replacement cycle (Gartner): aging devices are structural [4]", TEAL)
 big_number(fig, 0.66, 0.78, "~10×", "cheaper to retain a customer than to acquire a new one (Simon-Kucher 2025) [12]", GREEN)
-panel(fig, 0.055, 0.47, 0.42, 0.24, "Cost of doing nothing (6.1% monthly churn)",
+panel(fig, 0.055, 0.50, 0.42, 0.20, "Cost of doing nothing (6.1% monthly churn)",
       f"Per 100k customers, {N['coi_hi_cust']} leave every month, taking {N['coi_hi_month']} of monthly revenue. "
       f"That cohort is worth {N['coi_hi_year']} of revenue over the next 12 months, and the same loss repeats next month.", RED, wrap=50)
-panel(fig, 0.515, 0.47, 0.42, 0.24, "At 3.0% monthly churn",
+panel(fig, 0.515, 0.50, 0.42, 0.20, "At 3.0% monthly churn",
       f"{N['coi_mid_cust']} customers and {N['coi_mid_month']} of monthly revenue leave each month "
       f"({N['coi_mid_year']} over 12 months). Revenue is based on the average revenue of churners in the data.", TEAL, wrap=50)
 bullets(fig, [
     ("Mature markets grow by taking customers from competitors, so every avoided exit is margin; "
      "device financing is rated the #1 retention tool by 48% of operators [5].", {}),
-], y=0.16, dy=0.07, fs=11.5, wrap=110)
+], y=0.255, dy=0.07, fs=11.5, wrap=110)
+takeaway(fig, "Retention is where the money is, and the data covers what an operator already has in billing.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 4 — Data and approach ----------------
@@ -175,6 +185,7 @@ for t, d in steps:
     for i, ln in enumerate(textwrap.wrap(d, 100)):
         fig.text(0.20, y - i * 0.030, ln, fontsize=11.5, color=INK, ha="left", va="top")
     y -= 0.075
+takeaway(fig, "The sample is balanced, so every dollar figure later is re-scaled to realistic churn (2–6% per month).")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 5 — Renewal cliff vs device decay ----------------
@@ -185,9 +196,11 @@ bullets(fig, [
      f"even with the newest handsets ({N['cliff_newest']}). It looks like a contract-end effect (hypothesis), not a device problem.", {}),
     (f"Device decay: among customers with 24+ months, churn rises from {N['t24_new']} with the newest handsets "
      f"to {N['t24_old']} with the oldest.", {}),
-    (f"New customers (months 6–10) are the safest: {N['t6_10']} churn.", {}),
+    (f"It is a one-time event: months 6–10 churn {N['t6_10']}, and there is no second cliff at months 23–25 "
+     f"({N['second_cliff']}).", {}),
     ("Two mechanisms, two levers: a renewal offer before month 11, and a device offer only where the handset is old.", {"fw": "bold"}),
 ], x=0.56, y=0.78, dy=0.115, fs=11.5, wrap=48)
+takeaway(fig, "Protect the first renewal with an offer before month 11; treat old handsets as a separate problem.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 6 — Handset economics ----------------
@@ -200,6 +213,7 @@ bullets(fig, [
     (f"Refurbished handsets: {N['refurb']} churn vs {N['new_hand']} for new ones.", {}),
     ("A handset offer only pays where the customer is valuable and the handset is old (break-even on slide 8).", {"fw": "bold"}),
 ], x=0.66, y=0.78, dy=0.115, fs=11.5, wrap=38)
+takeaway(fig, "Handset age is a signal to target, not a reason to subsidise every old phone.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 7 — What does not drive churn ----------------
@@ -212,6 +226,7 @@ bullets(fig, [
      "a cheap-to-detect disengagement signal.", {}),
     ("Revenue does not protect a customer: the top revenue quartile churns like the average.", {}),
 ], x=0.64, y=0.78, dy=0.12, fs=11.5, wrap=36)
+takeaway(fig, "Do not spend the retention budget on network fixes or overage relief; watch usage collapse instead.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 8 — Value neutrality and break-even ----------------
@@ -226,7 +241,8 @@ bullets(fig, [
      f"({N['be_renewal_top']} if they are in the top-risk quintile).", {}),
     (f"A $40 device offer needs {N['be_device']}/month on average risk ({N['be_device_top']} in the top-risk quintile).", {}),
     ("Handset subsidies are a premium-tier tool; renewal and reactivation credits are the volume lever.", {"fw": "bold"}),
-], y=0.50, dy=0.10, fs=12, wrap=104)
+], y=0.57, dy=0.09, fs=12, wrap=104)
+takeaway(fig, "Use cheap credits widely and handset subsidies only for high-value customers.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 9 — Model performance ----------------
@@ -237,11 +253,12 @@ bullets(fig, [
      f"5-fold CV on train: {N['cv_auc']}. Public benchmark for this dataset: 0.691.", {}),
     (f"Ensemble robustness check: tuned XGB+LGBM+CatBoost blend reaches {N['blend_auc']}, inside the CI — "
      "~0.70 is the dataset's signal ceiling, not a tuning gap.", {}),
-    ("Per-customer churn is structurally noisy; the model is used as a ranking tool, "
-     "where it is strong (next slide).", {}),
+    ("Reading AUC: 0.5 is a coin flip, 1.0 is perfect. ~0.70 means the model orders customers by risk "
+     "well, but cannot label each one: we use it to rank (next slide).", {}),
     (f"Why not 85–90%? Papers using SMOTE before the split reach that: on this data it gives "
      f"accuracy {N['smote_acc']} / AUC {N['smote_auc']} vs honest AUC {N['honest_auc']} (test leakage) [11].", {}),
 ], x=0.55, y=0.78, dy=0.105, fs=11.5, wrap=54)
+takeaway(fig, "The model is honest and at the data's ceiling; more tuning will not change the business case.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 10 — Lift / ranking ----------------
@@ -254,17 +271,21 @@ bullets(fig, [
      "real churn and offer cost (slide 13).", {}),
     ("Note: precision here is on the balanced sample; it falls at 2–6% real churn.", {}),
 ], x=0.55, y=0.78, dy=0.115, fs=12, wrap=52)
+takeaway(fig, "Ranking lets a campaign reach mostly real churners, which is what makes offers affordable.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 11 — Drivers (SHAP) ----------------
-fig = new_page(pdf, "What drives the score: explainable by design", kicker="Modeling")
-add_image(fig, os.path.join(FIG, "slides", "shap_importance.png"), 0.055, 0.80, 0.46, 0.62)
+fig = new_page(pdf, "Ten everyday variables carry almost all of the ranking", kicker="Modeling")
+add_image(fig, os.path.join(FIG, "slides", "shap_importance.png"), 0.03, 0.80, 0.50, 0.62)
 bullets(fig, [
-    ("Top SHAP drivers: " + ", ".join(f"{k} {v}" for k, v in N['shap'].items()) + " (mou_momentum is engineered).", {}),
-    ("4 of the top-20 drivers are business-engineered features built in this PoC.", {}),
-    ("Every driver maps to a retention lever: device renewal, engagement recovery, "
-     "plan/value adjustment — the basis of the segmented offer.", {}),
-], x=0.55, y=0.78, dy=0.115, fs=12, wrap=52)
+    ("What moves the score most: " + ", ".join(N['shap_plain']) + ".", {}),
+    (f"A model with only the 10 strongest variables reaches AUC {N['k10_auc']} vs {N['full_cv_auc']} with all 228 "
+     f"({N['k10_share']} of it), and the same top-decile precision: {N['k10_top']} vs {N['full_top']} (5-fold CV).", {}),
+    (f"The same {N['k10_stable']} variables are selected in every fold: handset, tenure, usage trend and plan data "
+     "that any operator already has in billing.", {}),
+    (f"Extra contract-cycle features add nothing ({N['cycle_delta']} AUC): the model already sees the renewal cliff.", {}),
+], x=0.56, y=0.78, dy=0.105, fs=11.5, wrap=50)
+takeaway(fig, "Company A can start with a 10-variable scorecard; no data-science platform is needed for the pilot.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 12 — Proposal ----------------
@@ -287,6 +308,7 @@ table(fig, 0.055, 0.58, [(0.055, "Segment"), (0.34, "Base"), (0.41, "Churn (samp
 fig.text(0.055, 0.235, "\n".join(textwrap.wrap(f"Total: +{N['play_total61']} net per 30 days per 100k customers at 6.1% monthly churn "
                       f"(+{N['play_total30']} at 3.0%). Offer costs and success rates are assumptions to be measured in the pilot.", 120)),
          fontsize=11.5, color=INK, ha="left", va="top", fontweight="bold")
+takeaway(fig, "Four segments, four offers, one rule: contact only when the expected profit is positive.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 13 — ROI ----------------
@@ -300,6 +322,7 @@ bullets(fig, [
     (f"At 3.0% churn: +{N['dr30']['net']} to +{N['lc30']['net']}. Smaller, still positive.", {}),
     ("Assumptions: 40% margin, 12-month horizon, offer costs and success rates to be measured in the pilot.", {}),
 ], x=0.55, y=0.78, dy=0.105, fs=11.5, wrap=54)
+takeaway(fig, "The program pays at realistic churn only when targeting follows expected profit.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 14 — Pilot & risks ----------------
@@ -315,6 +338,7 @@ panel(fig, 0.515, 0.80, 0.42, 0.42, "Known limitations",
       "Signal ceiling ~0.70 AUC (3-model ensemble): ranking, not certainty. "
       f"At the 0.5 threshold the model misses {N['missed_share']} of churners (newer devices, rising usage). "
       "Offer costs/success are assumptions; dataset ARPU ~$58 should be re-checked against the target market.", RED, wrap=44)
+takeaway(fig, "Approve a randomized pilot: it turns today's assumptions into measured numbers before scaling.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 15 — References ----------------

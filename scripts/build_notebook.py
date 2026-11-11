@@ -477,6 +477,20 @@ print(be[be.prevalence == 0.061][["offer", "churn_assumed", "p", "breakeven_mont
 
 md("""**Reading:** a $15 renewal credit pays for customers paying at least <<be_renewal>>/month (<<be_renewal_top>> in the top-risk quintile); a $40 device offer needs <<be_device>>/month (<<be_device_top>> in the top-risk quintile). Handset subsidies are a premium-tier tool, while renewal and reactivation credits are the volume lever. Total: +<<play_total61>> net per 30 days at 6.1% churn (+<<play_total30>> at 3.0%), offer costs and success rates being assumptions for the pilot.""")
 
+md("""### 7.5 How few variables does the ranking need? (from `scripts/parsimony_cv.py`)
+
+5-fold CV with the same folds. For each fold the variables are ranked by gain on the training part only, then a model is refit with the top *k*. A second variant adds contract-cycle features (months to the nearest 12-month anniversary, renewal-window flags).""")
+
+code("""ps = pd.read_csv(BASE / "outputs/metrics/parsimony_summary.csv")
+print(ps.to_string(index=False))
+print("\nVariables in the top 10 and number of folds (of 5) that selected them:")
+print(pd.read_csv(BASE / "outputs/metrics/parsimony_top_features.csv").to_string(index=False))
+bm = pd.read_csv(BASE / "outputs/metrics/churn_by_tenure_month.csv").set_index("months")
+print("\nChurn around the first and second contract anniversaries:")
+print(bm.loc[[10, 11, 12, 13, 14, 22, 23, 24, 25, 26]].round(3).T.to_string())""")
+
+md("""**Reading:** ten variables reach AUC <<k10_auc>> vs <<full_cv_auc>> with all 228 (<<k10_share>> of it) and the same top-decile precision (<<k10_top>> vs <<full_top>>); the same <<k10_stable>> variables are chosen in every fold. Five variables are not enough (AUC <<k5_auc>>). Contract-cycle features change AUC by <<cycle_delta>>, i.e. nothing, and there is no second cliff at months 23–25 (<<second_cliff>>): the renewal cliff is a one-time event the model already captures. For the pilot, a 10-variable scorecard is enough.""")
+
 md("""## 8. Proposal summary
 
 **Problem.** Company A has no early-warning system for churn. In this balanced sample 49.6% of customers churn within 31–60 days, but that is *not* the true churn rate (industry: 2–6% per month). Churn has two distinct mechanisms: a renewal cliff at 11–13 months of tenure (<<cliff_churn>>, <<cliff_newest>> even with the newest handsets) and handset-age decay among long-tenure customers (<<t24_new>> to <<t24_old>>), plus near-zero usage. Network quality, overage and care calls do not separate churn.

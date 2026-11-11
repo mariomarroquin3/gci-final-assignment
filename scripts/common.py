@@ -74,3 +74,27 @@ def bootstrap_ci(y, p, n_boot=500, seed=0, top_frac=0.10):
     q = [2.5, 97.5]
     return {"auc_ci": [round(float(v), 4) for v in np.percentile(aucs, q)],
             "top_decile_precision_ci": [round(float(v), 4) for v in np.percentile(tops, q)]}
+
+
+# Plain-language names for the variables shown to a non-technical audience (deck figures and text).
+PLAIN_LABELS = {
+    "eqpdays": "Handset age (days)", "months": "Months with the operator", "change_mou": "Recent change in minutes used",
+    "mou_momentum": "Usage trend (last month vs 6-month avg)", "uniqsubs": "Subscribers in the household",
+    "hnd_price": "Handset price", "avgqty": "Calls per month (lifetime avg)", "mou_Mean": "Minutes used per month",
+    "overage_ratio": "Share of minutes over the plan", "totmrc_Mean": "Monthly plan fee", "lor": "Years at current address",
+    "rev_intensity": "Bill relative to plan fee", "drop_vce_Mean": "Dropped calls", "avgrev": "Monthly bill (lifetime avg)",
+    "fail_rate": "Failed-call rate", "avg6mou": "Minutes per month (6-month avg)", "iwylis_vce_Mean": "Incoming mobile-to-mobile calls",
+    "avgmou": "Minutes per month (lifetime avg)", "asl_flag_Y": "Account spending limit", "mou_cvce_Mean": "Minutes of completed calls",
+    "avg6qty": "Calls per month (6-month avg)", "avg3rev": "Monthly bill (3-month avg)", "rev_Mean": "Monthly bill",
+    "phones": "Handsets issued", "models": "Handset models issued", "adjrev": "Lifetime revenue", "adjmou": "Lifetime minutes",
+    "adjqty": "Lifetime calls", "old_device": "Handset older than 400 days", "usage_decline": "Usage fell more than 25%",
+    "rev_momentum": "Bill trend (3 vs 6 months)", "care_rate": "Care calls per month of tenure", "avg6rev": "Monthly bill (6-month avg)",
+    "refurb_new_R": "Refurbished handset", "ovrmou_Mean": "Minutes over the plan", "ovrrev_Mean": "Overage charges",
+    "change_rev": "Recent change in bill", "mou_rvce_Mean": "Minutes of received calls", "peak_vce_Mean": "Peak-hour calls",
+    "opk_vce_Mean": "Off-peak calls", "mou_opkv_Mean": "Off-peak minutes", "mou_peav_Mean": "Peak-hour minutes",
+    "actvsubs": "Active subscribers in the household", "hnd_webcap_WCMB": "Web-capable handset", "creditcd_Y": "Has a credit card",
+}
+
+
+def plain(name):
+    return PLAIN_LABELS.get(name, name)

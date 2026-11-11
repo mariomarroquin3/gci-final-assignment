@@ -1,6 +1,7 @@
 # Regenerate slide figures with English labels into outputs/figures/slides/.
 # Same data sources as the original (Spanish) figures: metrics CSVs + merged_raw.parquet.
 import os
+import sys
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -8,6 +9,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import plain
 MET = os.path.join(ROOT, "outputs", "metrics")
 OUT = os.path.join(ROOT, "outputs", "figures", "slides")
 os.makedirs(OUT, exist_ok=True)
@@ -95,9 +98,9 @@ fig.tight_layout(); fig.savefig(os.path.join(OUT, "roi_sweep.png")); plt.close(f
 sh = pd.read_csv(os.path.join(MET, "shap_top20.csv")).sort_values("mean_abs_shap")
 fig, ax = plt.subplots(figsize=(7.2, 5.6))
 ax.barh(range(len(sh)), sh["mean_abs_shap"], color=BLUE)
-ax.set_yticks(range(len(sh))); ax.set_yticklabels(sh["feature"], fontsize=8.5)
-ax.set_xlabel("mean |SHAP| (impact on score)")
-ax.set_title("Top 20 churn-model drivers (XGBoost + SHAP)")
+ax.set_yticks(range(len(sh))); ax.set_yticklabels([plain(f) for f in sh["feature"]], fontsize=8.5)
+ax.set_xlabel("Average impact on the risk score (mean |SHAP|)")
+ax.set_title("Top 20 drivers of the churn score")
 ax.grid(axis="x", alpha=0.3)
 fig.tight_layout(); fig.savefig(os.path.join(OUT, "shap_importance.png")); plt.close(fig)
 

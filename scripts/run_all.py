@@ -4,6 +4,7 @@
     python scripts/run_all.py --from modeling    # resume from a step
     python scripts/run_all.py --with-eda         # also rebuild merged_raw.parquet from data/raw/*.csv
     python scripts/run_all.py --with-optimize    # also run the Optuna search (slow, ~30+ min)
+    python scripts/run_all.py --with-parsimony   # also run the top-k / contract-cycle CV (~10 min)
     python scripts/run_all.py --with-smote       # also run the SMOTE leakage experiment (needs GCI_DATA=<csv folder>)
 
 The executed notebook is built separately (see README): build_notebook.py + jupyter nbconvert --execute.
@@ -26,6 +27,7 @@ STEPS = [  # (name, script, opt-in flag or None)
     ("roi_prevalence", "roi_prevalence.py", None),
     ("roi_profit", "roi_profit_targeting.py", None),
     ("smote", "smote_leakage_experiment.py", "--with-smote"),
+    ("parsimony", "parsimony_cv.py", "--with-parsimony"),
     ("segments", "segment_signals.py", None),
     ("insights", "insights.py", None),
     ("figures", "figures_en.py", None),
