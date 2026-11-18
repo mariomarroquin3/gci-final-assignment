@@ -93,7 +93,10 @@ PLAIN_LABELS = {
     "refurb_new_R": "Refurbished handset", "ovrmou_Mean": "Minutes over the plan", "ovrrev_Mean": "Overage charges",
     "change_rev": "Recent change in bill", "mou_rvce_Mean": "Minutes of received calls", "peak_vce_Mean": "Peak-hour calls",
     "opk_vce_Mean": "Off-peak calls", "mou_opkv_Mean": "Off-peak minutes", "mou_peav_Mean": "Peak-hour minutes",
-    "actvsubs": "Active subscribers in the household", "hnd_webcap_WCMB": "Web-capable handset", "creditcd_Y": "Has a credit card",
+    "actvsubs": "Active subscribers in the household",
+    "change_missing": "Usage-change data missing", "usage_missing": "Usage data missing",
+    "zero_usage_paid": "Paying with zero minutes", "low_usage": "Under 10 minutes a month",
+    "price_missing": "Handset price missing", "demo_block_missing": "Demographics missing", "hnd_webcap_WCMB": "Web-capable handset", "creditcd_Y": "Has a credit card",
 }
 
 
