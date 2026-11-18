@@ -16,8 +16,8 @@ Final capstone project for **GCI (Global Consumer Intelligence) World 2026**, Da
 | **XGBoost (chosen, in `models/`)** | **0.641** | **0.697** | **0.634** | **0.649** | **0.641** |
 | LightGBM | 0.638 | 0.696 | 0.631 | 0.652 | 0.641 |
 
-- The target is near 50/50 and per-customer signal is weak → the model is used as a **ranking tool**: the top risk decile contains **79.2% real churners** (84.7% in the top 5%).
-- **Economics** (assumptions stated in `outputs/metrics/roi_summary.txt`): targeting the top 10% yields **~$310k net impact per period, ~239% ROI**; robust to the worst-case success rate (108% ROI at 10% success).
+- The target is near 50/50 and per-customer signal is weak → the model is used as a **ranking tool**: the top risk decile contains **~79% real churners** (84.7% in the top 5%).
+- **Economics** (assumptions stated in `outputs/metrics/roi_summary.txt`): a fixed top-10% campaign yields **~$250k net per period, ~192% ROI on the balanced sample**, but loses money at realistic 2–6% churn (see `PROPOSAL.md`); the revised proposal uses profit-based targeting. On that balanced sample the case still shows +108% ROI at a 10% success rate.
 - Top SHAP drivers: `eqpdays` (handset age), `months` (tenure), `change_mou` (usage decline), `mou_momentum` (engineered).
 
 ## Final deliverables (`submissions/`)
@@ -30,26 +30,31 @@ Final capstone project for **GCI (Global Consumer Intelligence) World 2026**, Da
 
 ```
 .
-├── models/                 # final XGBoost model + model card (main branch deliverable)
-├── scripts/                # reproducible pipeline: EDA -> features -> modeling -> ROI -> SHAP
+├── models/                 # final XGBoost (xgboost_final.json, portable) + model card
+├── scripts/                # pipeline; common.py holds the shared split, loaders and bootstrap CIs
+├── tests/                  # sanity checks on the pipeline outputs and on the numbers quoted in the deck
 ├── notebooks/              # final submission notebook (end-to-end, rendered)
 ├── outputs/
 │   ├── figures/            # EDA + modeling charts
-│   └── metrics/            # model comparison, lift, ROI sweep, SHAP tables
-├── PLAN.md / RESEARCH.md / EXPERIMENTS.md   # working documents
-└── pyproject.toml          # uv-managed environment (pandas, sklearn, xgboost, lightgbm, shap)
+│   └── metrics/            # model comparison, lift, ROI (incl. prevalence stress test), SHAP tables
+├── submissions/            # deck PDF, executed notebook, reference list
+├── PLAN.md / RESEARCH.md / EXPERIMENTS.md / MARKET.md / PROPOSAL.md   # working documents
+├── pyproject.toml          # dependencies (dev extras: pytest, pymupdf)
+└── requirements-lock.txt   # versions used for the last full run (replace by `uv lock` -> uv.lock)
 ```
 
 ## Running it
 
 ```bash
-uv sync
-uv run python scripts/eda_full.py
-uv run python scripts/features.py
-uv run python scripts/modeling.py
-uv run python scripts/roi_model.py
-uv run python scripts/train_final.py
+uv sync                                   # or: pip install -r requirements-lock.txt
+python scripts/run_all.py --with-eda      # eda -> features -> modeling -> ... -> slides
+python scripts/run_all.py --from modeling # resume from a step; see the docstring for --with-optimize / --with-smote
+python scripts/build_notebook.py && jupyter nbconvert --to notebook --execute notebooks/final_assignment.ipynb --inplace
+pytest -q                                 # needs the pipeline outputs under data/processed (not versioned)
 ```
+
+Figures quoted in the deck and in the notebook text are read from `outputs/metrics/` by `scripts/deck_numbers.py`,
+so a re-run updates the narrative; `tests/test_pipeline.py` checks that the PDF contains them.
 
 > **Data note.** The dataset (`Client.csv`, `Record.csv`, ~100k customers × 100 columns) is provided by the GCI course under data-protection terms and is **not redistributed** here. Place it under `data/raw/` to reproduce.
 

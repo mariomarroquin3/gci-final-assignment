@@ -19,3 +19,6 @@ dependencies = [
     "catboost>=1.2",
     "nbconvert>=7.0",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pymupdf>=1.24"]

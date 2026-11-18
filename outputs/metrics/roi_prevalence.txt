@@ -1,0 +1,36 @@
+ROI reponderado por prevalencia (exito 20%, 100k clientes, mismos costos que roi_model.py)
+
+Muestra tal cual (49.6%)
+  top10%: contactados 10,000, precision 78.9%, retenidos 1,578, neto $249,800, ROI 192%
+  mejor profundidad (max neto): 50.0% -> neto $1,055,807, ROI 162%
+
+Alta (6.1% - Centroamerica, America Movil Q2-25)
+  top10%: contactados 4,899, precision 19.8%, retenidos 194, neto $-16,947, ROI -27%
+  mejor profundidad (max neto): 1.0% -> neto $-148, ROI -4%
+
+Media (3.0% - Mexico, America Movil Q2-25)
+  top10%: contactados 4,536, precision 10.5%, retenidos 96, neto $-35,973, ROI -61%
+  mejor profundidad (max neto): 1.0% -> neto $-1,208, ROI -42%
+
+Baja (2.0%)
+  top10%: contactados 4,418, precision 7.2%, retenidos 64, neto $-42,110, ROI -73%
+  mejor profundidad (max neto): 1.0% -> neto $-1,550, ROI -58%
+
+
+Sensibilidad top10% por exito y escenario (neto USD / ROI%):
+
+                                                 net_impact                 roi_pct          
+success                                                 0.1     0.2     0.3     0.1  0.2  0.3
+scenario                                                                                     
+Alta (6.1% - Centroamerica, America Movil Q2-25)     -20722  -16947  -13173     -47  -27  -16
+Baja (2.0%)                                          -32101  -42110  -52120     -81  -73  -69
+Media (3.0% - Mexico, America Movil Q2-25)           -29325  -35973  -42621     -72  -61  -55
+Muestra tal cual (49.6%)                              99900  249800  399700     111  192  235
+
+Incertidumbre top10%, exito 20% (bootstrap 300 sobre clientes del test; ingreso acotado a p99 = $228):
+
+                                        scenario  depth_pct  success  net_impact  ci95_low  ci95_high  net_impact_rev_capped_p99
+                        Muestra tal cual (49.6%)         10      0.2      249800    237729     265066                     247853
+Alta (6.1% - Centroamerica, America Movil Q2-25)         10      0.2      -16947    -20714     -11932                     -17187
+      Media (3.0% - Mexico, America Movil Q2-25)         10      0.2      -35973    -39663     -31421                     -36091
+                                     Baja (2.0%)         10      0.2      -42110    -45817     -37662                     -42189

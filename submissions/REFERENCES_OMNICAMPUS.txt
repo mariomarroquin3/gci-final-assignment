@@ -11,4 +11,6 @@ GSMA Intelligence (2024). Device financing and customer retention surveys — fi
 América Móvil (2025). Second quarter 2025 financial and operating report — Central America mobile churn ~6% monthly.
 diegoarz02/GCI-Final-Telecom-Churn — public benchmark solution for the same dataset (XGBoost, ROC-AUC 0.691). GitHub. https://github.com/diegoarz02/GCI-Final-Telecom-Churn
 GCI course materials: Final Assignment brief; Company A Dataset Overview; tutorial.ipynb (Omnicampus, course 170, report 125).
+Chawla, N., Bowyer, K., Hall, L. & Kegelmeyer, W. (2002). SMOTE: Synthetic Minority Over-sampling Technique. Journal of Artificial Intelligence Research, 16, 321-357.
+Simon-Kucher (2025). Loyalty pays: monetization insights from the global telecommunications study. https://www.simon-kucher.com/en/insights/loyalty-pays-monetization-insights-global-telecommunications-study-2025
 [AÑADIR AQUÍ la URL de este chat de IA generativa — requisito del reto]

@@ -1,0 +1,4 @@
+monthly_churn,customers_lost_per_month,revenue_leaving_per_month,annualized_revenue_leaving,margin_leaving_per_month
+0.02,2000,116422,1397068,46569
+0.03,3000,174633,2095602,69853
+0.061,6100,355088,4261056,142035

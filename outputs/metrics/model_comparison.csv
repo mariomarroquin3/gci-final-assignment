@@ -1,6 +1,6 @@
-model,accuracy,roc_auc,precision,recall,f1
-Baseline (moda),0.5044,0.5,0.0,0.0,0.0
-Logistic Regression,0.5975,0.6311,0.594,0.5939,0.5939
-Random Forest,0.6243,0.6756,0.6169,0.6387,0.6276
-XGBoost,0.6406,0.6973,0.6344,0.6486,0.6414
-LightGBM,0.6381,0.6955,0.6306,0.6515,0.6409
+model,cv_auc_mean,cv_auc_std,accuracy,roc_auc,precision,recall,f1
+Baseline (moda),0.5,0.0,0.5044,0.5,0.0,0.0,0.0
+Logistic Regression,0.6311,0.003,0.5975,0.6311,0.594,0.5939,0.5939
+Random Forest,0.6769,0.0014,0.6243,0.6756,0.6169,0.6387,0.6276
+XGBoost,0.6944,0.0026,0.6382,0.6978,0.6315,0.6485,0.6399
+LightGBM,0.6932,0.0017,0.6381,0.6955,0.6306,0.6515,0.6409

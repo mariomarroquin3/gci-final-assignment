@@ -2,13 +2,29 @@
 Uso: uv run python scripts/build_notebook.py
 Luego: uv run jupyter nbconvert --to notebook --execute notebooks/final_assignment.ipynb --inplace
 """
+import re
+import sys
 import nbformat as nbf
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from deck_numbers import N  # figures quoted in markdown come from outputs/metrics
+
+
+def fill(text):
+    """Replace <<key>> / <<key.sub>> tokens with values from deck_numbers.N."""
+    def get(m):
+        v = N
+        for part in m.group(1).split('.'):
+            v = v[part]
+        return str(v)
+    return re.sub(r'<<([\w.]+)>>', get, text)
+
 
 BASE = Path(__file__).resolve().parent.parent
 nb = nbf.v4.new_notebook()
 cells = []
-md = lambda s: cells.append(nbf.v4.new_markdown_cell(s))
+md = lambda s: cells.append(nbf.v4.new_markdown_cell(fill(s)))
 code = lambda s: cells.append(nbf.v4.new_code_cell(s))
 
 md("""# GCI Final Assignment — Telecom Churn: A Data-Driven Device Refresh Proposal
@@ -113,7 +129,7 @@ print(t)
 print(f"\\ncorr(eqpdays, months) = {df[['eqpdays','months']].corr().iloc[0,1]:.3f}  -> related but NOT redundant")
 df = df.drop(columns=["months_q", "eqp_q"])""")
 
-md("""**Signal 1 is robust:** within *every* tenure band, older handsets churn more (e.g. 24–61-month customers: **57.2%** churn with a >530-day device vs **34.0%** with a new one). This is not a tenure proxy (corr 0.48).
+md("""**Signal 1 is robust:** within *every* tenure band, older handsets churn more (e.g. 24+-month customers: **<<t24_old>>** churn with a >530-day device vs **<<t24_new>>** with the newest quartile of devices). This is not a tenure proxy (corr 0.48).
 
 ### Signal 2: usage decline (`change_mou`) — churn is preceded by disengagement
 Churners' recent minutes dropped **−22.8%** vs their own 3-month baseline (stayers: −5.3%). Combined with signal 1:
@@ -124,6 +140,18 @@ Churners' recent minutes dropped **−22.8%** vs their own 3-month baseline (sta
 | New device, stable usage | 44.4% |
 
 **Business reading:** churn in this base is *baked in over time* — aging devices and fading engagement — which means it can be **detected early and acted upon**. That is the core of our proposal (Section 7).""")
+
+md("""### 2.1 Two mechanisms inside "device age" (from `scripts/insights.py`)
+
+Crossing tenure with device age separates a **renewal cliff** (months 11-13) from **handset-age decay** among long-tenure customers.""")
+
+code("""heat = pd.read_csv(BASE / "outputs/metrics/insights_renewal_heatmap.csv")
+print("Churn rate by tenure band (rows) and device-age quartile (columns):")
+print(heat.pivot(index="tenure_band", columns="device_band", values="churn_rate").round(3))
+print("\nCustomers per cell:")
+print(heat.pivot(index="tenure_band", columns="device_band", values="n"))""")
+
+md("""**Reading:** customers in months 11-13 (<<cliff_share>> of the base) churn at <<cliff_churn>> **even with the newest handsets (<<cliff_newest>>)**, so this is a contract-end effect (hypothesis), not a device problem. Among customers with 24+ months, churn rises from <<t24_new>> (newest handsets) to <<t24_old>> (oldest): the device-age mechanism. Two mechanisms call for two offers.""")
 
 md("""## 3. Feature engineering — hypothesis-driven
 
@@ -216,7 +244,7 @@ for name, m in models.items():
 comp = pd.DataFrame(rows)
 comp""")
 
-md("""**Chosen model: XGBoost** — best ROC-AUC (0.697) and accuracy (0.641). We keep LightGBM as a near-tied alternative and Logistic Regression as the interpretable reference. All hyperparameter choices and the optimization log are in `scripts/optimize.py` / `outputs/metrics/optimization.txt`.
+md("""**Chosen model: XGBoost** — best CV-AUC on the training set (<<cv_auc>>); test ROC-AUC <<auc>> (95% CI <<auc_ci>>), accuracy <<acc>>. We keep LightGBM as a near-tied alternative and Logistic Regression as the interpretable reference. All hyperparameter choices and the optimization log are in `scripts/optimize.py` / `outputs/metrics/optimization.txt`.
 
 ## 5. Final model evaluation — as a ranking tool
 
@@ -282,7 +310,7 @@ fn = (pred == 0) & (y_te.values == 1); tp = (pred == 1) & (y_te.values == 1)
 cols = [c for c in ["eqpdays", "months", "change_mou", "rev_Mean"] if c in X.columns]
 print("\\nMissed churners (FN) vs detected (TP), means:")
 print(pd.DataFrame({"FN (missed)": X_te[fn][cols].mean(), "TP (caught)": X_te[tp][cols].mean()}).round(1))
-print(f"FN share of churners: {fn.mean():.1%} — 'silent' churn (newer device, *rising* usage): our model catches decay-driven churn; abrupt churn stays a declared limitation")""")
+print(f"FN share of churners: {fn.sum() / (y_te.values == 1).sum():.1%} — 'silent' churn (newer device, *rising* usage): our model catches decay-driven churn; abrupt churn stays a declared limitation")""")
 
 md("""## 6. SHAP — separating actionable levers from descriptors
 
@@ -372,17 +400,108 @@ print(pd.DataFrame(sens).to_string(index=False))
 # Offer mix inside the top 10% (segmented by dominant driver, from analysis_deep.py)
 print("\\nRecommended offer mix in top 10%: 45% Device Refresh | 32% engagement | 23% value/plan")""")
 
+md("""### 7.1 Stress test: the sample is balanced, the real base is not
+
+The tables above treat the sample's 49.6% churn as Company A's true churn rate. Operators typically lose 2–6% of subscribers per month (América Móvil Q2-2025: 6.1% Central America, 3.0% Mexico). The model's **TPR/FPR at each score cut-off do not depend on prevalence, but precision does**. We reweight to a given prevalence π:
+
+`contacted = N·(TPR·π + FPR·(1−π))`, `churners targeted = N·π·TPR`, `precision = π·TPR / contacted/N`.""")
+
+code("""N_BASE = 100_000
+P_pos, P_neg = scored["churn"].sum(), (1 - scored["churn"]).sum()
+cum_tp = scored["churn"].cumsum().values
+cum_fp = (1 - scored["churn"]).cumsum().values
+cum_rev = (scored["rev_Mean"] * scored["churn"]).cumsum().values
+
+rows = []
+for label, pi in [("sample as-is", scored["churn"].mean()), ("6.1% churn", 0.061), ("3.0% churn", 0.030), ("2.0% churn", 0.020)]:
+    for pct in [2.5, 5, 10, 20, 30]:
+        k = int(len(scored) * pct / 100)
+        tpr, fpr = cum_tp[k - 1] / P_pos, cum_fp[k - 1] / P_neg
+        contacted = N_BASE * (tpr * pi + fpr * (1 - pi))
+        churners = N_BASE * pi * tpr
+        value = cum_rev[k - 1] / cum_tp[k - 1] * MARGIN * MONTHS_RET
+        benefit = churners * SUCCESS * value
+        cost = contacted * (COST_OFFER * SUCCESS + COST_CONTACT)
+        rows.append({"churn": label, "target_%": pct, "precision": round(churners / contacted, 3),
+                     "net_impact_$": round(benefit - cost), "ROI_%": round((benefit - cost) / cost * 100)})
+prev = pd.DataFrame(rows)
+print(prev.pivot(index="target_%", columns="churn", values="net_impact_$")[["sample as-is", "6.1% churn", "3.0% churn", "2.0% churn"]])
+print("\\nPrecision at top 10%:", prev[prev["target_%"] == 10].set_index("churn")["precision"].to_dict())""")
+
+md("""**Reading:** the same fixed top-10% campaign that nets ~<<asis_net>> on the balanced sample **loses money at 2–6% real churn**, because most contacted customers would have stayed (precision falls from <<asis_prec>> to <<hi_prec>> at 6.1% churn and <<mid_prec>> at 3.0%). The headline ROI therefore cannot be used as a forecast; it needs (a) Company A's true churn rate and (b) a smarter selection rule.""")
+
+md("""### 7.2 Profit-based targeting (Lemmens & Gupta)
+
+Instead of a fixed decile, contact customer *i* only if expected profit is positive:
+`EP_i = success · p_i · V_i − (success · offer_cost + contact_cost)` with `p_i` the prevalence-adjusted churn probability (odds shift, assuming the score is calibrated on the sample, Brier 0.2197) and `V_i = revenue · margin · 12 months`. Offer costs/success rates other than Device Refresh are **assumptions to be measured in the pilot**.""")
+
+code("""OFFERS = {"Device Refresh ($40, 20% success)": (40.0, 5.0, 0.20),
+          "Loyalty credit ($15, 15% success)": (15.0, 3.0, 0.15)}
+pi_s = scored["churn"].mean()
+odds_s = scored["score"].clip(1e-6, 1 - 1e-6) / (1 - scored["score"].clip(1e-6, 1 - 1e-6))
+V = scored["rev_Mean"].clip(lower=0) * MARGIN * MONTHS_RET
+res = []
+for pi in [0.061, 0.030]:
+    odds = odds_s * (pi / (1 - pi)) / (pi_s / (1 - pi_s))
+    p = odds / (1 + odds)
+    for name, (c_off, c_con, s) in OFFERS.items():
+        ep = s * p * V - (s * c_off + c_con)
+        sel = ep > 0
+        cost = (s * c_off + c_con) * sel.sum() * SCALE
+        res.append({"churn": f"{pi:.1%}", "offer": name, "contacted_%_of_base": round(100 * sel.sum() * SCALE / N_BASE, 1),
+                    "net_impact_$_per_30d": round(ep[sel].sum() * SCALE), "ROI_%": round(100 * ep[sel].sum() * SCALE / cost)})
+pd.DataFrame(res)""")
+
+md("""### 7.3 Why not the 85–90% accuracies reported in some papers?
+
+Some studies report 85–90% accuracy with GWO-attention-ConvLSTM or hybrid ensembles "depending on down-sampling/synthetic balancing". We reproduced the *setup* (not the architectures) on this data with `scripts/smote_leakage_experiment.py`: churners subsampled to 10%, then models trained under four protocols. Results are read from `outputs/metrics/smote_leakage.csv`.""")
+
+code("""leak = pd.read_csv(BASE / "outputs/metrics/smote_leakage.csv")
+leak[["scenario", "model", "test_churn_share", "majority_acc", "accuracy", "auc", "pr_auc", "recall_churn"]]""")
+
+md("""**Reading:** with an honest split the accuracy equals the "always predict stay" baseline and AUC is <<honest_auc>> (XGBoost). Applying SMOTE or duplication **before** the split lifts accuracy to <<smote_acc>> (XGBoost; 0.998 with duplication + Random Forest) and AUC to <<smote_auc>>–1.00 — the test set then contains synthetic or duplicated copies of training points. Those headline numbers measure leakage, not skill. Our target is already balanced, so no resampling is used, and ~0.70 AUC (confirmed by Optuna tuning and a 3-model blend) is the honest signal ceiling.""")
+
+md("""### 7.4 Churn is value-neutral; segment playbook (from `scripts/insights.py`)
+
+Churners pay <<rev_churners>> on average vs <<rev_stayers>> for stayers, and churn is flat across revenue tiers (<<tier_low_churn>> low tier vs <<tier_high_churn>> high tier, with <<tier_x>> the revenue). So the budget has to follow value. Segments below are mutually exclusive, checked in this order; churn probabilities are prior-shifted to 6.1% monthly churn.""")
+
+code("""play = pd.read_csv(BASE / "outputs/metrics/insights_playbook.csv").set_index("segment")
+cols = ["offer", "pct_of_base", "churn_rate_sample", "churn_adj_6.1%", "mean_revenue", "net_per_30d_6.1%", "roi_pct_6.1%", "net_per_30d_3.0%"]
+print(play.loc[["Renewal window (months 11-13)", "Near-zero usage", "Aged handset (> 540d)", "Rest of base"], cols].round(3).to_string())
+print("\nTotal net per 30 days (100k customers): 6.1% churn $%s | 3.0% churn $%s" % (
+    f"{play['net_per_30d_6.1%'].sum():,.0f}", f"{play['net_per_30d_3.0%'].sum():,.0f}"))
+
+be = pd.read_csv(BASE / "outputs/metrics/insights_breakeven.csv")
+print("\nBreak-even monthly revenue for expected profit > 0 (6.1% churn):")
+print(be[be.prevalence == 0.061][["offer", "churn_assumed", "p", "breakeven_monthly_revenue"]].to_string(index=False))""")
+
+md("""**Reading:** a $15 renewal credit pays for customers paying at least <<be_renewal>>/month (<<be_renewal_top>> in the top-risk quintile); a $40 device offer needs <<be_device>>/month (<<be_device_top>> in the top-risk quintile). Handset subsidies are a premium-tier tool, while renewal and reactivation credits are the volume lever. Total: +<<play_total61>> net per 30 days at 6.1% churn (+<<play_total30>> at 3.0%), offer costs and success rates being assumptions for the pilot.""")
+
+md("""### 7.5 How few variables does the ranking need? (from `scripts/parsimony_cv.py`)
+
+5-fold CV with the same folds. For each fold the variables are ranked by gain on the training part only, then a model is refit with the top *k*. A second variant adds contract-cycle features (months to the nearest 12-month anniversary, renewal-window flags).""")
+
+code("""ps = pd.read_csv(BASE / "outputs/metrics/parsimony_summary.csv")
+print(ps.to_string(index=False))
+print("\nVariables in the top 10 and number of folds (of 5) that selected them:")
+print(pd.read_csv(BASE / "outputs/metrics/parsimony_top_features.csv").to_string(index=False))
+bm = pd.read_csv(BASE / "outputs/metrics/churn_by_tenure_month.csv").set_index("months")
+print("\nChurn around the first and second contract anniversaries:")
+print(bm.loc[[10, 11, 12, 13, 14, 22, 23, 24, 25, 26]].round(3).T.to_string())""")
+
+md("""**Reading:** ten variables reach AUC <<k10_auc>> vs <<full_cv_auc>> with all 228 (<<k10_share>> of it) and almost the same top-decile precision (<<k10_top>> vs <<full_top>>); the same <<k10_stable>> variables are chosen in every fold. Five variables are not enough (AUC <<k5_auc>>). Contract-cycle features change AUC by <<cycle_delta>>, i.e. nothing, and there is no second cliff at months 23–25 (<<second_cliff>>): the renewal cliff is a one-time event the model already captures. For the pilot, a 10-variable scorecard is enough.""")
+
 md("""## 8. Proposal summary
 
-**Problem.** Company A loses ~50% of this customer snapshot within 60 days of observation. Churn is preceded by two detectable, actionable signals: aging handsets (#1 driver) and fading usage.
+**Problem.** Company A has no early-warning system for churn. In this balanced sample 49.6% of customers churn within 31–60 days, but that is *not* the true churn rate (industry: 2–6% per month). Churn has two distinct mechanisms: a renewal cliff at 11–13 months of tenure (<<cliff_churn>>, <<cliff_newest>> even with the newest handsets) and handset-age decay among long-tenure customers (<<t24_new>> to <<t24_old>>), plus near-zero usage. Network quality, overage and care calls do not separate churn.
 
-**Proposal.** A **model-targeted Device Refresh program**: rank the full base monthly with XGBoost (AUC 0.697, accuracy 0.641, calibrated), contact the top decile (79% real churners) with a financed device-upgrade + trade-in offer, and route the rest of high-risk customers to engagement/value offers based on their dominant driver.
+**Proposal.** A **retention engine**: score the full base monthly with XGBoost (AUC <<auc>>, accuracy <<acc>>, calibrated), contact a customer only when expected profit is positive, and match the offer to the dominant driver: a renewal credit before month 11 (the largest pool of avoidable churn), low-cost reactivation for disengaged customers, and handset offers only for valuable customers with old handsets (break-even <<be_device>>/month). Segment playbook: +<<play_total61>> net per 30 days at 6.1% churn.
 
-**Quantified impact** (assumptions above): targeting the top 10% → **~$310k net impact per period, ~239% ROI**; positive even at a 10% success rate. Extending to the top 30% → ~$762k net at ~195% ROI.
+**Quantified impact** (assumptions above, 100k base): on the balanced sample a fixed top-10% campaign shows ~<<asis_net>> net / <<asis_roi>> ROI, but that **does not survive realistic churn** (<<hi_net>> at 6.1%, <<mid_net>> at 3.0%). With profit-based targeting at 6.1% churn: Device Refresh ~<<dr61.net>> net per 30 days (ROI ~<<dr61.roi>>), loyalty credit ~<<lc61.net>> (ROI ~<<lc61.roi>>); at 3.0% churn ~<<dr30.net>>–<<lc30.net>>.
 
-**Honest limitations.** (1) Per-customer signal is weak — the model ranks, it does not issue verdicts. (2) ~17% of churn is 'silent' (no decay signal) — declared blind spot. (3) Risk concentrates in mid-low revenue customers ($50.9 vs $58.7 base). (4) Observational data cannot prove the offer *causes* retention.
+**Honest limitations.** (0) The true churn rate is unknown — the sample is balanced; ROI is shown at 3% and 6.1% and must be re-run with Company A's real figure. (1) Per-customer signal is weak — the model ranks, it does not issue verdicts. (2) At the 0.5 threshold the model misses ~<<missed_share>> of churners (newer devices, rising usage: abrupt rather than decay-driven churn) — a declared blind spot. (3) Risk concentrates in mid-low revenue customers ($<<rev_top>> vs $<<rev_base>> base). (4) Observational data cannot prove the offer *causes* retention.
 
-**Next step (why this PoC earns the contract).** A 2-cell **A/B pilot** (offer vs. holdout) on the top decile to measure true uplift — per Ascarza (2018), high-risk customers are not necessarily the most persuadable — then scale with measured, not assumed, economics.
+**Next step (why this PoC earns the contract).** A 2-cell **A/B pilot** (offer vs. no-contact holdout) on customers with EP > 0 — ~<<n4>> per arm detects a 4-point churn reduction (~<<n2>> for 2 points) — to measure true churn, uplift and cost per retained customer — per Ascarza (2018), high-risk customers are not necessarily the most persuadable — then scale with measured, not assumed, economics.
 
 ---
 *Reproducibility: all seeds fixed to 42; pipeline scripts under `scripts/`; experiment log in `EXPERIMENTS.md`.*""")

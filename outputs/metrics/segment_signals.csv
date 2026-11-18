@@ -1,0 +1,32 @@
+signal,segment,n,share_of_base,churn_rate
+device_age_tenure24+,eqpdays > 530,14012,0.1401,0.5714
+device_age_tenure24+,eqpdays <= 530,13006,0.1301,0.4138
+device_age_tenure24+,newest quartile (eqpdays <= 212),5922,0.0592,0.3409
+device_age_tenure24+,oldest quartile (eqpdays > 530),14012,0.1401,0.5714
+device_age_outside_renewal,eqpdays > 540,24178,0.2418,0.5577
+device_age_outside_renewal,eqpdays <= 540,56109,0.5611,0.4275
+tenure_months,6,1295,0.0129,0.3838
+tenure_months,7,4979,0.0498,0.3326
+tenure_months,8,3728,0.0373,0.3095
+tenure_months,9,4066,0.0407,0.288
+tenure_months,10,4313,0.0431,0.4027
+tenure_months,11,8029,0.0803,0.6513
+tenure_months,12,6033,0.0603,0.6186
+tenure_months,13,5651,0.0565,0.5544
+tenure_months,14,4552,0.0455,0.5303
+tenure_window,months 6-10,18381,0.1838,0.3381
+tenure_window,months 11-13,19713,0.1971,0.6135
+usage,mou_Mean < 10,3794,0.0379,0.6542
+usage,mou_Mean >= 10,95849,0.9585,0.4886
+drop_blk_quartile,"(-0.001, 1.667]",25919,0.2592,0.5277
+drop_blk_quartile,"(1.667, 5.333]",24672,0.2467,0.4826
+drop_blk_quartile,"(5.333, 12.333]",24585,0.2459,0.4874
+drop_blk_quartile,"(12.333, 489.667]",24824,0.2482,0.4832
+overage,ovrrev_Mean > 0,57091,0.5709,0.4984
+overage,ovrrev_Mean == 0,42552,0.4255,0.4903
+care_calls,custcare_Mean > 0,44308,0.4431,0.468
+care_calls,custcare_Mean == 0,55692,0.5569,0.5176
+rev_quartile,"(-6.1690000000000005, 33.26]",24921,0.2492,0.5265
+rev_quartile,"(33.26, 48.195]",24901,0.249,0.477
+rev_quartile,"(48.195, 70.75]",24911,0.2491,0.4901
+rev_quartile,"(70.75, 3843.262]",24910,0.2491,0.4861

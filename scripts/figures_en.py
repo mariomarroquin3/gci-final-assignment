@@ -1,6 +1,7 @@
 # Regenerate slide figures with English labels into outputs/figures/slides/.
 # Same data sources as the original (Spanish) figures: metrics CSVs + merged_raw.parquet.
 import os
+import sys
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -8,6 +9,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import plain
 MET = os.path.join(ROOT, "outputs", "metrics")
 OUT = os.path.join(ROOT, "outputs", "figures", "slides")
 os.makedirs(OUT, exist_ok=True)
@@ -95,10 +98,36 @@ fig.tight_layout(); fig.savefig(os.path.join(OUT, "roi_sweep.png")); plt.close(f
 sh = pd.read_csv(os.path.join(MET, "shap_top20.csv")).sort_values("mean_abs_shap")
 fig, ax = plt.subplots(figsize=(7.2, 5.6))
 ax.barh(range(len(sh)), sh["mean_abs_shap"], color=BLUE)
-ax.set_yticks(range(len(sh))); ax.set_yticklabels(sh["feature"], fontsize=8.5)
-ax.set_xlabel("mean |SHAP| (impact on score)")
-ax.set_title("Top 20 churn-model drivers (XGBoost + SHAP)")
+ax.set_yticks(range(len(sh))); ax.set_yticklabels([plain(f) for f in sh["feature"]], fontsize=8.5)
+ax.set_xlabel("Average impact on the risk score (mean |SHAP|)")
+ax.set_title("Top 20 drivers of the churn score")
 ax.grid(axis="x", alpha=0.3)
 fig.tight_layout(); fig.savefig(os.path.join(OUT, "shap_importance.png")); plt.close(fig)
+
+# 7) ROI under realistic churn prevalence + profit-based targeting -------------
+rp = pd.read_csv(os.path.join(MET, "roi_prevalence.csv"))
+rp = rp[rp["success"] == 0.20]
+pt = pd.read_csv(os.path.join(MET, "roi_profit_targeting.csv"))
+fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.6, 4.4))
+for scen, lbl, c in [("Muestra tal cual (49.6%)", "Sample as-is (49.6% churn)", GREY),
+                     ("Alta (6.1% - Centroamerica, America Movil Q2-25)", "6.1% churn (high-end benchmark)", ORANGE),
+                     ("Media (3.0% - Mexico, America Movil Q2-25)", "3.0% churn (mid benchmark)", BLUE)]:
+    s_ = rp[rp["scenario"] == scen]
+    a1.plot(s_["depth_pct"], s_["net_impact"] / 1e3, marker="o", ms=4, label=lbl, color=c)
+a1.axhline(0, color="black", lw=0.8)
+a1.set_xlabel("% of ranking contacted (fixed-depth campaign)"); a1.set_ylabel("Net impact (USD thousands / 30 days)")
+a1.set_title("Fixed top-N% campaign: pays only if churn is high"); a1.legend(fontsize=8); a1.grid(alpha=0.3)
+offers = ["Device Refresh ($40)", "Credito de lealtad ($15)"]
+names = ["Device Refresh ($40 offer)", "Loyalty credit ($15 offer)"]
+w = 0.35
+for i, (prev, c) in enumerate([("6.1%", ORANGE), ("3.0%", BLUE)]):
+    v = [pt[(pt["prevalence"] == prev) & (pt["offer"] == o)]["net_impact"].iloc[0] / 1e3 for o in offers]
+    bars = a2.bar(np.arange(2) + (i - 0.5) * w, v, w, color=c, label=f"{prev} churn")
+    for b, val in zip(bars, v):
+        a2.text(b.get_x() + b.get_width() / 2, val + 1, f"${val:.0f}k", ha="center", fontsize=8)
+a2.set_xticks(range(2)); a2.set_xticklabels(names, fontsize=9)
+a2.set_ylabel("Net impact (USD thousands / 30 days)")
+a2.set_title("Profit-based targeting (contact only if EP > 0)"); a2.legend(fontsize=8); a2.grid(axis="y", alpha=0.3)
+fig.tight_layout(); fig.savefig(os.path.join(OUT, "roi_prevalence.png")); plt.close(fig)
 
 print("EN figures written to", OUT, "->", sorted(os.listdir(OUT)))

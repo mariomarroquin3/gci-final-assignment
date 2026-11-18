@@ -24,9 +24,7 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 
 SEED = 42
-BASE = Path(__file__).resolve().parent.parent
-FIG = BASE / "outputs/figures/modeling"
-MET = BASE / "outputs/metrics"
+from common import FIG, MET, load_test_scored, load_raw
 
 # --- supuestos ---
 MARGIN = 0.40
@@ -37,8 +35,9 @@ SUCCESS_BASE = 0.20
 SUCCESS_RANGE = (0.10, 0.30)
 SCALE = 100_000 / 30_000  # test -> base completa
 
-scored = pd.read_parquet(BASE / "data/processed/test_scored.parquet")
-raw = pd.read_parquet(BASE / "data/processed/merged_raw.parquet")
+
+scored = load_test_scored()
+raw = load_raw()
 test_idx = scored.index
 raw_test = raw.loc[raw.index.isin(test_idx)] if len(raw) != len(scored) else raw
 # reconstruir eqpdays/rev_Mean alineados: test_scored conserva el orden de y_te (index original)

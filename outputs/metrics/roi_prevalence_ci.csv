@@ -1,0 +1,5 @@
+scenario,depth_pct,success,net_impact,ci95_low,ci95_high,net_impact_rev_capped_p99
+Muestra tal cual (49.6%),10,0.2,249800,237729,265066,247853
+"Alta (6.1% - Centroamerica, America Movil Q2-25)",10,0.2,-16947,-20714,-11932,-17187
+"Media (3.0% - Mexico, America Movil Q2-25)",10,0.2,-35973,-39663,-31421,-36091
+Baja (2.0%),10,0.2,-42110,-45817,-37662,-42189

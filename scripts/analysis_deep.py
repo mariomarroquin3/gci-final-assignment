@@ -12,27 +12,23 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from pathlib import Path
-from sklearn.model_selection import train_test_split
 from sklearn.calibration import calibration_curve, CalibratedClassifierCV
 from sklearn.metrics import roc_auc_score, brier_score_loss
 from xgboost import XGBClassifier
 
-SEED = 42
-BASE = Path(__file__).resolve().parent.parent
+from common import BASE, XGB_PARAMS, load_model_matrix, load_raw, split
+
 FIG = BASE / "outputs/figures/modeling"
 MET = BASE / "outputs/metrics"
 out = []
 def log(s=""):
     out.append(str(s)); print(s)
 
-df = pd.read_parquet(BASE / "data/processed/model_matrix.parquet")
-raw = pd.read_parquet(BASE / "data/processed/merged_raw.parquet")
-X = df.drop(columns=["churn", "Customer_ID"])
-y = df["churn"]
-X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.30, stratify=y, random_state=SEED)
+raw = load_raw()
+X, y = load_model_matrix()
+X_tr, X_te, y_tr, y_te = split(X, y)
 
-CFG = dict(n_estimators=300, max_depth=6, learning_rate=0.05, subsample=0.8,
-           colsample_bytree=0.8, eval_metric="logloss", random_state=SEED, n_jobs=-1)
+CFG = XGB_PARAMS
 
 # ---------- 1. Ablacion de features propias ----------
 NEW_FEATS = ["old_device", "usage_decline", "rev_intensity", "care_rate",
@@ -110,7 +106,7 @@ cols = [c for c in cols if c in X.columns]
 log("\n== 5. Errores: falsos negativos vs verdaderos positivos (medias) ==")
 cmp = pd.DataFrame({"FN (se escapan)": X_te[fn][cols].mean(), "TP (detectados)": X_te[tp][cols].mean()}).round(1)
 log(cmp.to_string())
-log(f"\nFN totales: {fn.sum():,} de {(y_te.values == 1).sum():,} churners ({fn.mean():.1%})")
+log(f"\nFN totales: {fn.sum():,} de {(y_te.values == 1).sum():,} churners ({fn.sum() / (y_te.values == 1).sum():.1%})")
 
 (MET / "deep_analysis.txt").write_text("\n".join(out))
 print("\nOK -> deep_analysis.txt + calibration.png")

@@ -11,22 +11,17 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import shap
 from pathlib import Path
-from sklearn.model_selection import train_test_split
 from xgboost import XGBClassifier
 
-SEED = 42
-BASE = Path(__file__).resolve().parent.parent
+from common import BASE, XGB_PARAMS, load_split
+
 FIG = BASE / "outputs/figures/modeling"
 MET = BASE / "outputs/metrics"
 
-df = pd.read_parquet(BASE / "data/processed/model_matrix.parquet")
-X = df.drop(columns=["churn", "Customer_ID"])
-y = df["churn"]
-X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.30, stratify=y, random_state=SEED)
+X_tr, X_te, y_tr, y_te = load_split()
+X = X_tr
 
-m = XGBClassifier(n_estimators=300, max_depth=6, learning_rate=0.05,
-                  subsample=0.8, colsample_bytree=0.8,
-                  eval_metric="logloss", random_state=SEED, n_jobs=-1)
+m = XGBClassifier(**XGB_PARAMS)
 m.fit(X_tr, y_tr)
 
 explainer = shap.TreeExplainer(m)

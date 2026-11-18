@@ -8,4 +8,4 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .DS_Store
-uv.lock
+# uv.lock IS versioned (pins the environment): run `uv lock` and commit it
