@@ -159,7 +159,7 @@ panel(fig, 0.515, 0.50, 0.42, 0.20, "At 3.0% monthly churn",
       f"({N['coi_mid_year']} over 12 months). Revenue is based on the average revenue of churners in the data.", TEAL, wrap=50)
 bullets(fig, [
     ("Mature markets grow by taking customers from competitors, so every avoided exit is margin; "
-     "device financing is rated the #1 retention tool by 48% of operators [5].", {}),
+     "48% of industry executives name device financing as its #1 retention benefit [5].", {}),
 ], y=0.255, dy=0.07, fs=11.5, wrap=110)
 takeaway(fig, "Retention is where the money is, and the data covers what an operator already has in billing.")
 pdf.savefig(fig); plt.close(fig)
@@ -348,9 +348,9 @@ refs = [
     "Ascarza, E. (2018). Retention Futility: Targeting High-Risk Customers Might be Ineffective. Journal of Marketing Research, 55(1).",
     "Lemmens, A. & Gupta, S. (2020). Managing Churn to Maximize Profits. Marketing Science, 39(5).",
     "Bahnsen, A. et al. (2015). Example-Dependent Cost-Sensitive Logistic Regression for Credit Scoring. CIKM.",
-    "Gartner (2023–2024). Smartphone replacement cycle lengthens to ~4.2 years (device replacement surveys).",
-    "GSMA Intelligence / industry surveys (2024). Device financing as a retention lever (48% of operators; 74% renewal intent).",
-    "América Móvil (2025). Q2-2025 quarterly report — Central America postpaid/prepaid churn ~6% monthly.",
+    "Gartner, via GSMA (2025). Rethinking Mobile Phones — smartphone replacement cycle ~4.2 years.",
+    "Trustonic (2026). MWC whitepaper on device financing — 48% of executives cite retention as its #1 benefit.",
+    "América Móvil (2025). Q2-2025 results — monthly churn between 2.6% and 6.1% across its markets (TelecomLead).",
     "Chen, T. & Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. KDD.",
     "Lundberg, S. & Lee, S.-I. (2017). A Unified Approach to Interpreting Model Predictions (SHAP). NeurIPS.",
     "diegoarz02/GCI-Final-Telecom-Churn — public benchmark solution for this dataset (XGBoost, AUC 0.691). GitHub.",

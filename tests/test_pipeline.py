@@ -94,3 +94,4 @@ def test_parsimony_is_monotone_and_small_model_is_close():
     topk = ps[ps.index.str.startswith("top")].sort_values("n_features")
     assert topk.auc.is_monotonic_increasing
     assert ps.loc["full", "auc"] - ps.loc["top-10", "auc"] < 0.02
+

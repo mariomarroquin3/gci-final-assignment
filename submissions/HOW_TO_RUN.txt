@@ -1,0 +1,11 @@
+MarioMarroquin.zip - how to reproduce
+
+1. Put the course data in data/raw/: Client.csv and Record.csv (rename "Record (1).csv" if needed).
+   The data is NOT included (GCI data-protection terms).
+2. Install:  pip install -r requirements-lock.txt   (Python 3.11+; versions of the last full run)
+3. Open MarioMarroquin.ipynb from this folder and run all cells. It is already executed, so every
+   output can be read without running it.
+4. Full pipeline (all figures, metrics and the slide deck):
+       python scripts/eda_full.py
+       python scripts/run_all.py --with-parsimony
+   outputs/metrics/ already holds every metric the notebook reads.
