@@ -5,14 +5,14 @@ Punto recomendado: top 10% Device Refresh
 scope                 Modelo + equipo >400 días (Device Refresh)
 target_pct                                                  10.0
 contacted                                                   3913
-churners_in_target                                          3100
-churn_rate                                                 0.792
-retained                                                     620
-value_per_retained                                         200.0
-net_impact                                                 73311
-roi                                                        144.0
+churners_in_target                                          3140
+churn_rate                                                 0.802
+retained                                                     628
+value_per_retained                                         204.0
+net_impact                                                 77441
+roi                                                        152.0
 
 Sensibilidad:
  success_rate  net_impact   roi
-          0.1       26783  76.0
-          0.3      119479 180.0
+          0.1       28839  82.0
+          0.3      125647 189.0

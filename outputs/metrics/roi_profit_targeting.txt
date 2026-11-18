@@ -2,12 +2,12 @@ Targeting por profit esperado (100k clientes, ventana 30 dias)
 Contacta solo si EP_i > 0. Supuestos de oferta a validar en piloto.
 
 prevalence                        offer  contacted  pct_base  expected_retained  net_impact  roi_pct  breakeven_precision
-      6.1%         Device Refresh ($40)       3923      3.92                124       25117       49                0.084
-      6.1%     Credito de lealtad ($15)      14496     14.50                298       53554       70                0.065
-      6.1% Contacto proactivo ($0 + $2)      11123     11.12                 79       14656       66                0.069
-      3.0%         Device Refresh ($40)        550      0.55                 10        2848       40                0.054
-      3.0%     Credito de lealtad ($15)       3503      3.50                 48        9219       50                0.046
-      3.0% Contacto proactivo ($0 + $2)       2506      2.51                 12        2319       46                0.048
-      2.0%         Device Refresh ($40)        200      0.20                  3         634       24                0.044
-      2.0%     Credito de lealtad ($15)       1253      1.25                 13        2668       41                0.036
-      2.0% Contacto proactivo ($0 + $2)        830      0.83                  3         633       38                0.038
+      6.1%         Device Refresh ($40)       3970      3.97                129       26446       51                0.085
+      6.1%     Credito de lealtad ($15)      14486     14.49                304       54838       72                0.065
+      6.1% Contacto proactivo ($0 + $2)      11103     11.10                 81       15099       68                0.070
+      3.0%         Device Refresh ($40)        620      0.62                 13        3374       42                0.058
+      3.0%     Credito de lealtad ($15)       3580      3.58                 50        9888       53                0.046
+      3.0% Contacto proactivo ($0 + $2)       2596      2.60                 13        2538       49                0.049
+      2.0%         Device Refresh ($40)        190      0.19                  3         816       33                0.050
+      2.0%     Credito de lealtad ($15)       1293      1.29                 14        3074       45                0.037
+      2.0% Contacto proactivo ($0 + $2)        890      0.89                  3         752       42                0.039

@@ -11,13 +11,15 @@ Final capstone project for **GCI (Global Consumer Intelligence) World 2026**, Da
 | Model | Accuracy | ROC-AUC | Precision | Recall | F1 |
 |---|---|---|---|---|---|
 | Baseline (most-frequent) | 0.504 | 0.500 | — | — | — |
-| Logistic Regression | 0.598 | 0.631 | 0.594 | 0.594 | 0.594 |
-| Random Forest | 0.624 | 0.676 | 0.617 | 0.639 | 0.628 |
-| **XGBoost (chosen, in `models/`)** | **0.641** | **0.697** | **0.634** | **0.649** | **0.641** |
-| LightGBM | 0.638 | 0.696 | 0.631 | 0.652 | 0.641 |
+| Logistic Regression (clipped + log inputs) | 0.608 | 0.649 | 0.608 | 0.586 | 0.597 |
+| Random Forest | 0.625 | 0.678 | 0.617 | 0.642 | 0.630 |
+| **XGBoost (chosen, in `models/`)** | **0.638** | **0.698** | **0.632** | **0.644** | **0.638** |
+| LightGBM | 0.640 | 0.697 | 0.633 | 0.653 | 0.643 |
 
-- The target is near 50/50 and per-customer signal is weak → the model is used as a **ranking tool**: the top risk decile contains **~79% real churners** (84.7% in the top 5%).
-- **Economics** (assumptions stated in `outputs/metrics/roi_summary.txt`): a fixed top-10% campaign yields **~$250k net per period, ~192% ROI on the balanced sample**, but loses money at realistic 2–6% churn (see `PROPOSAL.md`); the revised proposal uses profit-based targeting. On that balanced sample the case still shows +108% ROI at a 10% success rate.
+Test set (30%, seed 42); model chosen by 5-fold CV on the training set (XGBoost 0.696). Source: `outputs/metrics/model_comparison.csv`.
+
+- The target is near 50/50 and per-customer signal is weak → the model is used as a **ranking tool**: the top risk decile contains **~80% real churners** (95% CI 78.3–81.4%).
+- **Economics** (assumptions stated in `outputs/metrics/roi_summary.txt`): a fixed top-10% campaign yields **~$258k net per period, ~198% ROI on the balanced sample**, but loses money at realistic 2–6% churn (see `PROPOSAL.md`); the revised proposal uses profit-based targeting. Data quality is audited in `DATA_REPORT.md`.
 - Top SHAP drivers: `eqpdays` (handset age), `months` (tenure), `change_mou` (usage decline), `mou_momentum` (engineered).
 
 ## Final deliverables (`submissions/`)

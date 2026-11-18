@@ -1,0 +1,34 @@
+category,check,n,pct_of_base,churn_rate,lift_vs_base,handling,note
+missing,All usage averages missing (rev_Mean ... roam_Mean),357,0.00357,0.6862745098039216,1.3846788059479471,flag usage_missing; keep as missing (no median fill),same 357 rows miss every *_Mean billing field
+missing,Usage-change fields missing while usage present,534,0.00534,0.8108614232209738,1.6360546854868119,flag change_missing,no previous 3-month window to compare against
+missing,6-month averages missing (avg6*),2839,0.02839,0.40225431489961255,0.8116184070449388,flag (already >5% rule: no),mostly customers with 6-7 months
+missing,Handset price missing,847,0.00847,0.36717827626918537,0.740846366710757,flag price_missing,
+missing,Handset web capability missing,10189,0.10189,0.5915202669545588,1.1934955549706607,kept as its own category,
+missing,Whole demographic block missing (truck ... creditcd),1732,0.01732,0.47863741339491916,0.9657346624327492,flag (structured block),"the same 1,732 rows miss 12 demographic fields together"
+missing,numbcars missing (third-party demographics),49366,0.49366,0.5023295385487988,1.0135376670610525,median / 'MISSING' + flag,missingness carries almost no churn signal
+missing,dwllsize missing (third-party demographics),38308,0.38308,0.5103372663673384,1.0296946579382156,median / 'MISSING' + flag,missingness carries almost no churn signal
+missing,HHstatin missing (third-party demographics),37923,0.37923,0.5098752735806766,1.0287625067202224,median / 'MISSING' + flag,missingness carries almost no churn signal
+missing,ownrent missing (third-party demographics),33706,0.33706,0.5102652346763188,1.0295493214081732,median / 'MISSING' + flag,missingness carries almost no churn signal
+missing,lor missing (third-party demographics),30190,0.3019,0.5135806558463067,1.0362387632587602,median / 'MISSING' + flag,missingness carries almost no churn signal
+missing,income missing (third-party demographics),25436,0.25436,0.5143497405252399,1.0377905260587543,median / 'MISSING' + flag,missingness carries almost no churn signal
+missing,adults missing (third-party demographics),23019,0.23019,0.5171814587949085,1.043504012741432,median / 'MISSING' + flag,missingness carries almost no churn signal
+missing,infobase missing (third-party demographics),22079,0.22079,0.5198152090221477,1.0488180642874536,median / 'MISSING' + flag,missingness carries almost no churn signal
+unknown_code,All five kid flags = 'U' (unknown),74930,0.7493,0.49491525423728816,0.9985780522119531,"read 'U' as unknown, keep only 'Y' as information","kid flags are Y/U, never N"
+unknown_code,marital = 'U',37333,0.37333,0.5126563630032411,1.0343738408523488,kept as category,
+unknown_code,new_cell = 'U',66914,0.66914,0.4969513106375347,1.0026861519662942,kept as category,
+unknown_code,hnd_webcap = 'UNKW',235,0.00235,0.3659574468085106,0.7383831298343703,kept as category,
+unknown_code,dualband = 'U',222,0.00222,0.34684684684684686,0.6998241532763949,kept as category,
+invalid,Negative handset age (eqpdays < 0),133,0.00133,0.3533834586466165,0.713012910388234,set to 0 (cannot be negative),
+invalid,Negative monthly revenue (rev_Mean < 0),5,5e-05,0.4,0.8070699326096606,set to 0 for value calculations,
+invalid,Negative plan fee (totmrc_Mean < 0),23,0.00023,0.4782608695652174,0.9649749194245942,set to 0,
+invalid,No active subscriber on the account (actvsubs = 0),81,0.00081,0.4074074074074074,0.8220156721024321,"kept, flagged in report",
+invalid,Adjusted revenue above total revenue (adjrev > totrev),49,0.00049,0.6122448979591837,1.2353111213413173,kept (billing adjustments),
+behaviour,Paying but not using: 0 minutes with a positive bill,1610,0.0161,0.8,1.6141398652193213,flag zero_usage_paid,dormant lines: strongest single flag in the data
+behaviour,Near-zero usage (< 10 min/month),3794,0.03794,0.654190827622562,1.319944367907998,flag low_usage,
+behaviour,Multi-line accounts (> 7 subscribers),82,0.00082,0.7073170731707317,1.427135856443912,kept; tree models are robust to the tail,
+extreme,rev_Mean above p99.9 (451),100,0.001,0.49,0.9886606674468342,kept for trees; log/winsorize for linear models,
+extreme,"mou_Mean above p99.9 (3,765)",99,0.00099,0.48484848484848486,0.9782665849814068,kept for trees; log/winsorize for linear models,
+extreme,"change_mou above p99.9 (1,542)",100,0.001,0.57,1.1500746539687663,kept for trees; log/winsorize for linear models,
+extreme,change_rev above p99.9 (302),100,0.001,0.63,1.2711351438602154,kept for trees; log/winsorize for linear models,
+extreme,roam_Mean above p99.9 (90),100,0.001,0.62,1.250958395544974,kept for trees; log/winsorize for linear models,
+extreme,ovrrev_Mean above p99.9 (313),99,0.00099,0.41414141414141414,0.8356027080049516,kept for trees; log/winsorize for linear models,

@@ -28,6 +28,19 @@ DROP_DUPES = [
 ]
 df = df.drop(columns=[c for c in DROP_DUPES if c in df.columns])
 
+# ---------- 1b. Data-quality fixes (see scripts/data_quality.py and EXPERIMENTS.md #13) ----------
+# Missing blocks and dormant lines carry churn signal, so they get explicit flags before any imputation;
+# negative handset age, revenue and plan fee are invalid and are set to 0.
+df["usage_missing"] = df["rev_Mean"].isna().astype(int)
+df["change_missing"] = (df["change_mou"].isna() & df["rev_Mean"].notna()).astype(int)
+df["price_missing"] = df["hnd_price"].isna().astype(int)
+df["demo_block_missing"] = df["truck"].isna().astype(int)
+df["zero_usage_paid"] = ((df["mou_Mean"] == 0) & (df["rev_Mean"] > 0)).astype(int)
+df["low_usage"] = (df["mou_Mean"] < 10).astype(int)
+for c in ["eqpdays", "rev_Mean", "totmrc_Mean"]:
+    df[c] = df[c].clip(lower=0)
+
+
 # ---------- 2. Nuevas features de negocio ----------
 # H1: equipo viejo -> necesidad de upgrade (palanca Device Refresh)
 df["old_device"] = (df["eqpdays"] > 400).astype(int)
@@ -67,6 +80,7 @@ summary = f"""Features - resumen
 Matriz final: {df.shape}
 Duplicados eliminados: {len(DROP_DUPES)}
 Features nuevas: old_device, usage_decline, rev_intensity, care_rate, fail_rate, mou_momentum, rev_momentum, overage_ratio
+Flags de calidad: usage_missing, change_missing, price_missing, demo_block_missing, zero_usage_paid, low_usage
 Flags de missing creados: {sum(1 for c in df.columns if c.endswith('_was_missing'))}
 NAs restantes: {int(df.isna().sum().sum())}
 """

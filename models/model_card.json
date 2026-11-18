@@ -45,22 +45,22 @@
     "validate_parameters": null,
     "verbosity": null
   },
-  "data": "Company A telecom (GCI course): 100,000 customers, 228 features after FE; train/test 70/30 stratified, random_state=42",
+  "data": "Company A telecom (GCI course): 100,000 customers, 234 features after FE; train/test 70/30 stratified, random_state=42",
   "metrics_test": {
-    "accuracy": 0.6382,
-    "roc_auc": 0.6978,
-    "precision": 0.6315,
-    "recall": 0.6485,
-    "f1": 0.6399,
-    "lift_top_decile_churn_rate": 0.789,
+    "accuracy": 0.6377,
+    "roc_auc": 0.6976,
+    "precision": 0.6322,
+    "recall": 0.6435,
+    "f1": 0.6378,
+    "lift_top_decile_churn_rate": 0.7993,
     "bootstrap_95ci": {
       "auc_ci": [
-        0.6918,
-        0.7033
+        0.6915,
+        0.7029
       ],
       "top_decile_precision_ci": [
-        0.7753,
-        0.8055
+        0.7833,
+        0.8143
       ]
     }
   },
@@ -131,6 +131,12 @@
     "numbcars",
     "forgntvl",
     "eqpdays",
+    "usage_missing",
+    "change_missing",
+    "price_missing",
+    "demo_block_missing",
+    "zero_usage_paid",
+    "low_usage",
     "old_device",
     "usage_decline",
     "rev_intensity",

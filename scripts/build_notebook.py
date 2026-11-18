@@ -94,6 +94,31 @@ md("""**EDA takeaways so far:**
 - ~19 near-duplicate column pairs (e.g. `totcalls`≈`adjqty`, r=1.000) → we keep the interpretable version of each pair.
 - **Leakage check:** no feature has a suspiciously high correlation with churn (max |r| ≈ 0.11), consistent with a legitimately hard prediction task — not a leaked label.""")
 
+md("""### 1.1 Data-quality audit — gaps that are not random
+
+Full audit: `scripts/data_quality.py` (`outputs/metrics/dq_issues.csv`). The checks below matter for modeling because their churn rate differs from the 49.6% average: **a data gap can itself be a signal**, and filling it with the median would erase it.""")
+
+code("""base = df["churn"].mean()
+checks = {
+    "All usage averages missing (357 rows)": df["rev_Mean"].isna(),
+    "Usage-change fields missing, usage present": df["change_mou"].isna() & df["rev_Mean"].notna(),
+    "Handset price missing": df["hnd_price"].isna(),
+    "Handset web capability missing": df["hnd_webcap"].isna(),
+    "Whole demographic block missing": df["truck"].isna(),
+    "Paying but 0 minutes used (dormant line)": (df["mou_Mean"] == 0) & (df["rev_Mean"] > 0),
+    "Negative handset age (invalid)": df["eqpdays"] < 0,
+    "Negative revenue or plan fee (invalid)": (df["rev_Mean"] < 0) | (df["totmrc_Mean"] < 0),
+    "Income missing (third-party demographics)": df["income"].isna(),
+}
+dq = pd.DataFrame([{"check": k, "customers": int(m.sum()), "churn_rate": round(df.loc[m, "churn"].mean(), 3)}
+                   for k, m in checks.items()])
+dq["vs_average"] = (dq["churn_rate"] - base).round(3)
+print(dq.to_string(index=False))
+print("\nCustomer_ID follows acquisition order (median tenure by ID decile):",
+      df.groupby(pd.qcut(df["Customer_ID"], 10, labels=False))["months"].median().tolist())""")
+
+md("""**Reading:** dormant lines (paying with zero minutes, <<dq_dormant_n>> customers) churn at **<<dq_dormant>>**, and customers whose usage-change fields are missing churn at <<dq_change>>; third-party demographic gaps are neutral. So the pipeline adds explicit flags for these gaps *before* imputing, and sets the invalid negative values to 0. With the same CV folds this lifts XGBoost by <<dq_xgb_delta>> AUC (consistent in all 5 folds) and logistic regression by <<dq_lr_delta>> once its heavy tails are clipped and log-transformed. `Customer_ID` follows the acquisition order (the newest IDs have ~9 months of tenure), so it is never used as a feature.""")
+
 md("""## 2. EDA — the two signals behind the proposal
 
 ### Signal 1: handset age (`eqpdays`) — the #1 churn driver""")
@@ -166,11 +191,21 @@ md("""## 3. Feature engineering — hypothesis-driven
 | `rev_momentum` = avg3rev / avg6rev | Revenue momentum |
 | `overage_ratio` = ovrmou_Mean / mou_Mean | Bill-shock frustration |
 
-Plus: drop 11 near-duplicate columns, median-impute numerics (+flags for >5% missing), one-hot encode categoricals.""")
+Plus: drop 11 near-duplicate columns; **data-quality fixes** (flags for missing usage/change/price/demographic blocks and for dormant lines paying with zero minutes; negative handset age, revenue and plan fee set to 0); median-impute numerics (+flags for >5% missing); one-hot encode categoricals. The data-quality audit is in section 1.1.""")
 
 code("""DROP_DUPES = ["totcalls", "totmou", "totrev", "attempt_Mean", "complete_Mean",
               "vceovr_Mean", "ccrndmou_Mean", "comp_dat_Mean", "avg3mou", "avg3qty", "inonemin_Mean"]
 df = df.drop(columns=[c for c in DROP_DUPES if c in df.columns])
+
+# data-quality fixes: flag missing blocks and dormant lines before imputing; negative values are invalid
+df["usage_missing"] = df["rev_Mean"].isna().astype(int)
+df["change_missing"] = (df["change_mou"].isna() & df["rev_Mean"].notna()).astype(int)
+df["price_missing"] = df["hnd_price"].isna().astype(int)
+df["demo_block_missing"] = df["truck"].isna().astype(int)
+df["zero_usage_paid"] = ((df["mou_Mean"] == 0) & (df["rev_Mean"] > 0)).astype(int)
+df["low_usage"] = (df["mou_Mean"] < 10).astype(int)
+for c in ["eqpdays", "rev_Mean", "totmrc_Mean"]:
+    df[c] = df[c].clip(lower=0)
 
 df["old_device"] = (df["eqpdays"] > 400).astype(int)
 df["usage_decline"] = (df["change_mou"] < -25).astype(int)
@@ -200,12 +235,29 @@ Five models on the **same 70/30 stratified split (seed 42)**. Churn here is genu
 
 code("""from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.dummy import DummyClassifier
 from sklearn.metrics import accuracy_score, roc_auc_score, precision_score, recall_score, f1_score
 from xgboost import XGBClassifier
 from lightgbm import LGBMClassifier
+
+class SkewWinsorizer(BaseEstimator, TransformerMixin):
+    # linear model only: clip heavy-tailed columns to the training p1/p99 and apply a signed log
+    def __init__(self, min_unique=20):
+        self.min_unique = min_unique
+    def fit(self, X, y=None):
+        X = pd.DataFrame(X)
+        self.cols_ = [c for c in X.columns if X[c].nunique() > self.min_unique and not str(c).endswith("_was_missing")]
+        self.lo_, self.hi_ = X[self.cols_].quantile(0.01), X[self.cols_].quantile(0.99)
+        return self
+    def transform(self, X):
+        X = pd.DataFrame(X).copy()
+        v = X[self.cols_].clip(self.lo_, self.hi_, axis=1)
+        X[self.cols_] = np.sign(v) * np.log1p(v.abs())
+        return X
 
 X = df.drop(columns=["churn", "Customer_ID"])
 y = df["churn"]
@@ -214,7 +266,7 @@ print(f"train {X_tr.shape} / test {X_te.shape}")
 
 models = {
     "Baseline (most-frequent)": DummyClassifier(strategy="most_frequent", random_state=SEED),
-    "Logistic Regression": LogisticRegression(max_iter=2000, random_state=SEED),
+    "Logistic Regression": make_pipeline(SkewWinsorizer(), StandardScaler(), LogisticRegression(max_iter=2000, random_state=SEED)),
     "Random Forest": RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=SEED),
     "XGBoost": XGBClassifier(n_estimators=300, max_depth=6, learning_rate=0.05,
                              subsample=0.8, colsample_bytree=0.8,
@@ -223,16 +275,10 @@ models = {
                                subsample=0.8, colsample_bytree=0.8,
                                random_state=SEED, n_jobs=-1, verbose=-1),
 }
-scaler = StandardScaler()
-X_tr_s, X_te_s = scaler.fit_transform(X_tr), scaler.transform(X_te)
-
 rows, probas = [], {}
 for name, m in models.items():
-    if name == "Logistic Regression":
-        m.fit(X_tr_s, y_tr); p = m.predict_proba(X_te_s)[:, 1]
-    else:
-        m.fit(X_tr, y_tr)
-        p = m.predict_proba(X_te)[:, 1] if hasattr(m, "predict_proba") else m.predict(X_te)
+    m.fit(X_tr, y_tr)
+    p = m.predict_proba(X_te)[:, 1]
     probas[name] = p
     pred = (p >= 0.5).astype(int)
     rows.append({"model": name, "accuracy": round(accuracy_score(y_te, pred), 4),

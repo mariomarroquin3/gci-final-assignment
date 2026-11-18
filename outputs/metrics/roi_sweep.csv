@@ -1,17 +1,17 @@
 scope,target_pct,contacted,churners_in_target,churn_rate,retained,value_per_retained,net_impact,roi
-Modelo solo,1.0,1000,913,0.913,183,152.0,14712,113.0
-Modelo solo,2.5,2500,2227,0.891,445,182.0,48712,150.0
-Modelo solo,5.0,5000,4233,0.847,847,214.0,116258,179.0
-Modelo solo,10.0,10000,7890,0.789,1578,241.0,249800,192.0
-Modelo solo,15.0,15000,11387,0.759,2277,252.0,379781,195.0
-Modelo solo,20.0,20000,14610,0.731,2922,259.0,497375,191.0
-Modelo solo,30.0,30000,20940,0.698,4188,266.0,722054,185.0
-Modelo solo,50.0,50000,31693,0.634,6339,269.0,1055807,162.0
-Modelo + equipo >400 días (Device Refresh),1.0,390,360,0.923,72,115.0,3228,64.0
-Modelo + equipo >400 días (Device Refresh),2.5,977,867,0.887,173,153.0,13847,109.0
-Modelo + equipo >400 días (Device Refresh),5.0,1957,1660,0.848,332,174.0,32357,127.0
-Modelo + equipo >400 días (Device Refresh),10.0,3913,3100,0.792,620,200.0,73311,144.0
-Modelo + equipo >400 días (Device Refresh),15.0,5870,4483,0.764,897,213.0,115091,151.0
-Modelo + equipo >400 días (Device Refresh),20.0,7830,5773,0.737,1155,224.0,157212,154.0
-Modelo + equipo >400 días (Device Refresh),30.0,11743,8297,0.707,1659,232.0,231723,152.0
-Modelo + equipo >400 días (Device Refresh),50.0,19577,12640,0.646,2528,238.0,348025,137.0
+Modelo solo,1.0,1000,923,0.923,185,168.0,18082,139.0
+Modelo solo,2.5,2500,2217,0.887,443,191.0,52098,160.0
+Modelo solo,5.0,5000,4250,0.85,850,215.0,117631,181.0
+Modelo solo,10.0,10000,7993,0.799,1599,243.0,257878,198.0
+Modelo solo,15.0,15000,11487,0.766,2297,256.0,393703,202.0
+Modelo solo,20.0,20000,14817,0.741,2963,261.0,512912,197.0
+Modelo solo,30.0,30000,20860,0.695,4172,267.0,722242,185.0
+Modelo solo,50.0,50000,31703,0.634,6341,269.0,1057304,163.0
+Modelo + equipo >400 días (Device Refresh),1.0,390,370,0.949,74,125.0,4210,83.0
+Modelo + equipo >400 días (Device Refresh),2.5,977,870,0.891,174,165.0,16026,126.0
+Modelo + equipo >400 días (Device Refresh),5.0,1957,1640,0.838,328,174.0,31695,125.0
+Modelo + equipo >400 días (Device Refresh),10.0,3913,3140,0.802,628,204.0,77441,152.0
+Modelo + equipo >400 días (Device Refresh),15.0,5870,4527,0.771,905,218.0,120944,158.0
+Modelo + equipo >400 días (Device Refresh),20.0,7830,5840,0.746,1168,224.0,159292,156.0
+Modelo + equipo >400 días (Device Refresh),30.0,11743,8280,0.705,1656,232.0,231962,152.0
+Modelo + equipo >400 días (Device Refresh),50.0,19577,12563,0.642,2513,237.0,341624,134.0

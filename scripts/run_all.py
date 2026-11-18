@@ -17,6 +17,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 STEPS = [  # (name, script, opt-in flag or None)
     ("eda", "eda_full.py", "--with-eda"),
+    ("data_quality", "data_quality.py", None),
     ("features", "features.py", None),
     ("modeling", "modeling.py", None),
     ("optimize", "optimize.py", "--with-optimize"),
