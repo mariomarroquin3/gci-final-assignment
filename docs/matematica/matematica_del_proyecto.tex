@@ -1,0 +1,378 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx,booktabs,xcolor,float}
+\usepackage[most]{tcolorbox}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.4em}
+
+\definecolor{intu}{HTML}{1F6FEB}
+\definecolor{rigor}{HTML}{0E7490}
+\definecolor{dato}{HTML}{D95F02}
+\newtcolorbox{intuicion}{colback=intu!5,colframe=intu!70,title=Intuición,fonttitle=\bfseries,breakable}
+\newtcolorbox{dato}{colback=dato!6,colframe=dato!75,title=En nuestros datos,fonttitle=\bfseries,breakable}
+\newtheorem{teorema}{Proposición}
+\theoremstyle{definition}
+\newtheorem{definicion}{Definición}
+
+\newcommand{\E}{\mathbb{E}}
+\renewcommand{\P}{\mathbb{P}}
+\newcommand{\fig}[2][0.95]{\begin{figure}[H]\centering\includegraphics[width=#1\linewidth]{fig/#2.pdf}\end{figure}}
+
+\title{\textbf{La matemática del proyecto}\\[4pt]\large Predicción de churn y decisión de retención para Company A}
+\author{Mario Alejandro Marroquín\\\small GCI World 2026 · Final Assignment}
+\date{Noviembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este documento explica, con intuición y con rigor, cada pieza matemática del proyecto: cómo el modelo convierte
+datos en una probabilidad, cómo se mide si ordena bien a los clientes, por qué una muestra balanceada engaña al
+calcular dinero, cómo se decide a quién contactar y cuántos clientes necesita un piloto para probar que la oferta
+funciona. Cada sección tiene un recuadro azul con la idea, el desarrollo formal y un recuadro naranja con lo que
+pasa en nuestros 100{,}000 clientes. Todas las figuras se generan con \texttt{scripts/math\_figures.py}.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{El problema como probabilidad}
+
+Cada cliente $i$ se describe con un vector $x_i\in\mathbb{R}^d$ (antigüedad, edad del equipo, minutos, factura\ldots)
+y una etiqueta $y_i\in\{0,1\}$, donde $y_i=1$ si se fue entre 31 y 60 días después de la observación. Buscamos
+\[
+p(x) \;=\; \P(Y=1\mid X=x),
+\]
+la probabilidad de que un cliente con perfil $x$ se vaya.
+
+\begin{intuicion}
+No queremos un ``sí/no'' por cliente, sino un \emph{número} que diga qué tan probable es que se vaya. Con ese número
+podemos ordenar a toda la base de más a menos riesgo y decidir cuánto gastar en cada uno.
+\end{intuicion}
+
+\subsection{De un puntaje a una probabilidad: la función logística}
+El modelo produce un puntaje real $F(x)$ (en ``log-odds'') y lo convierte en probabilidad con
+\[
+p(x)=\sigma\big(F(x)\big)=\frac{1}{1+e^{-F(x)}},\qquad
+F(x)=\log\frac{p(x)}{1-p(x)} .
+\]
+$F=0$ equivale a $p=0.5$; cada unidad de $F$ multiplica las \emph{odds} $p/(1-p)$ por $e\approx 2.7$.
+
+\subsection{Cómo se aprende: la log-loss}
+Se eligen los parámetros que minimizan la pérdida logarítmica (entropía cruzada):
+\[
+\mathcal{L}=-\frac1n\sum_{i=1}^n\Big[y_i\log p_i+(1-y_i)\log(1-p_i)\Big].
+\]
+Minimizarla equivale a maximizar la verosimilitud de un modelo Bernoulli $Y_i\sim\mathrm{Bern}(p_i)$.
+
+\fig{logloss}
+
+\begin{intuicion}
+La log-loss casi no castiga decir $p=0.6$ a quien se fue, pero castiga muchísimo decir $p=0.01$. Así el modelo
+aprende a no estar seguro cuando no tiene motivos.
+\end{intuicion}
+
+%=====================================================================
+\section{El modelo: gradient boosting (XGBoost)}
+
+\subsection{Una suma de árboles}
+XGBoost construye $F$ como una suma de $M$ árboles de decisión pequeños:
+\[
+F_M(x)=F_0+\sum_{m=1}^{M}\eta\, f_m(x),\qquad f_m\in\{\text{árboles de profundidad}\le 6\},\quad \eta=0.05 .
+\]
+Cada árbol $f_m$ se ajusta a lo que los anteriores todavía explican mal.
+
+\begin{teorema}[Paso de Newton]
+Sea $g_i=\partial\ell/\partial F$ y $h_i=\partial^2\ell/\partial F^2$ evaluados en $F_{m-1}(x_i)$. Para la log-loss,
+\[
+g_i=p_i-y_i,\qquad h_i=p_i(1-p_i).
+\]
+Si un árbol asigna a la hoja $j$ el conjunto de clientes $I_j$, el valor óptimo de esa hoja con regularización
+$\lambda$ es
+\[
+w_j^\star=-\frac{\sum_{i\in I_j} g_i}{\sum_{i\in I_j} h_i+\lambda},
+\]
+y la ganancia de partir una hoja en izquierda $L$ y derecha $R$ es
+\[
+\text{Gain}=\tfrac12\left[\frac{G_L^2}{H_L+\lambda}+\frac{G_R^2}{H_R+\lambda}-\frac{(G_L+G_R)^2}{H_L+H_R+\lambda}\right]-\gamma .
+\]
+\end{teorema}
+\begin{proof}[Idea de la prueba]
+Se aproxima la pérdida con un desarrollo de Taylor de segundo orden alrededor de $F_{m-1}$:
+$\sum_i\big[g_i w + \tfrac12 h_i w^2\big]+\tfrac12\lambda w^2$ por hoja. Es una parábola en $w$; su mínimo está donde
+la derivada se anula, lo que da $w_j^\star$. Sustituyendo $w_j^\star$ se obtiene la reducción de pérdida de cada
+hoja, $-\tfrac12 G_j^2/(H_j+\lambda)$, y la ganancia de partir es la diferencia antes/después.
+\end{proof}
+
+\fig{boosting_toy}
+
+\begin{intuicion}
+$g_i=p_i-y_i$ es literalmente ``cuánto se equivocó el modelo con el cliente $i$''. Cada árbol nuevo agrupa clientes
+con errores parecidos y corrige un poco ($\eta=0.05$) en esa dirección. Muchos pasos pequeños generalizan mejor que
+pocos pasos grandes.
+\end{intuicion}
+
+\begin{dato}
+300 árboles de profundidad 6 sobre 236 variables. Con el mismo esquema, regresión logística llega a AUC 0.649 y
+XGBoost a 0.698: las interacciones (por ejemplo, antigüedad $\times$ edad del equipo) importan.
+\end{dato}
+
+%=====================================================================
+\section{¿Ordena bien? La AUC}
+
+\begin{definicion}
+Para un umbral $t$, $\mathrm{TPR}(t)=\P(\hat p>t\mid Y=1)$ y $\mathrm{FPR}(t)=\P(\hat p>t\mid Y=0)$. La curva ROC
+es el conjunto $\{(\mathrm{FPR}(t),\mathrm{TPR}(t)) : t\in\mathbb{R}\}$ y la AUC es el área bajo ella.
+\end{definicion}
+
+\begin{teorema}[AUC como probabilidad de orden correcto]
+Si $S_1$ es el puntaje de un cliente que se fue y $S_0$ el de uno que se quedó, elegidos al azar e independientes,
+\[
+\mathrm{AUC}=\P(S_1>S_0)+\tfrac12\,\P(S_1=S_0).
+\]
+\end{teorema}
+\begin{proof}
+$\mathrm{AUC}=\int_0^1 \mathrm{TPR}\,d\mathrm{FPR}$. Cambiando la variable al umbral $t$,
+$d\mathrm{FPR}=-f_0(t)\,dt$, con $f_0$ la densidad de $S_0$, y $\mathrm{TPR}(t)=\P(S_1>t)$. Entonces
+$\mathrm{AUC}=\int \P(S_1>t)\,f_0(t)\,dt=\P(S_1>S_0)$ (los empates aportan la mitad).
+Es el estadístico $U$ de Mann--Whitney dividido por $n_1 n_0$.
+\end{proof}
+
+\fig{roc}
+
+\begin{dato}
+AUC $=0.698$ en el test: si tomamos un cliente que se fue y uno que se quedó, el modelo pone más arriba al que se fue
+el 70\% de las veces (verificado contando pares en una submuestra: 0.700). El histograma muestra por qué no es más
+alta: las dos poblaciones se solapan mucho. Por eso usamos el modelo para \emph{ordenar}, no para etiquetar.
+\end{dato}
+
+\subsection{Incertidumbre: bootstrap}
+El test es una muestra de 30{,}000 clientes; otra muestra daría otra AUC. El bootstrap estima esa variación
+remuestreando el test con reemplazo $B=500$ veces y tomando los percentiles 2.5 y 97.5 de las AUC obtenidas.
+
+\fig[0.7]{bootstrap_auc}
+
+\begin{dato}
+IC 95\% $=[0.692,\,0.703]$. Un ensamble afinado con 75 pruebas de Optuna llega a 0.700: queda dentro del intervalo,
+así que no es una mejora real. $\sim0.70$ es el techo de señal de estos datos.
+\end{dato}
+
+\subsection{Comparaciones pareadas con validación cruzada}
+Para saber si un cambio mejora el modelo usamos los \emph{mismos} 5 folds para ambas versiones y miramos la diferencia
+fold a fold, $d_k=\mathrm{AUC}^{\text{nuevo}}_k-\mathrm{AUC}^{\text{antes}}_k$. Su error estándar es
+$\mathrm{EE}=s_d/\sqrt{5}$, mucho menor que el de cada AUC por separado, porque la dificultad de cada fold se cancela.
+
+\fig[0.6]{paired_cv}
+
+\begin{dato}
+Las correcciones de calidad de datos suben la AUC en $+0.0018$ con EE $0.0003$, y mejoran \emph{los 5 folds}.
+Diferencias de ese tamaño serían invisibles comparando AUC sueltas ($\pm0.003$).
+\end{dato}
+
+%=====================================================================
+\section{¿Las probabilidades significan algo? Calibración}
+
+Un modelo está calibrado si $\P(Y=1\mid \hat p=q)=q$. Lo medimos con el puntaje de Brier
+\[
+\mathrm{BS}=\frac1n\sum_i(\hat p_i-y_i)^2 ,
+\]
+que se descompone en \emph{fiabilidad} (distancia a la diagonal) menos \emph{resolución} (qué tanto separa grupos)
+más \emph{incertidumbre} $\bar y(1-\bar y)$.
+
+\fig[0.55]{calibration}
+
+\begin{dato}
+Brier $0.220$ frente a $0.250$ de predecir siempre la media; los deciles caen sobre la diagonal. Esto importa porque
+la siguiente sección usa $\hat p$ como probabilidad de verdad, no solo como orden.
+\end{dato}
+
+%=====================================================================
+\section{La trampa de la muestra balanceada}
+
+Los datos tienen $\pi_s=49.6\%$ de churn; un operador real pierde entre 2\% y 6\% al mes. El modelo aprendió en la
+muestra. ¿Qué pasa al aplicarlo a la población real?
+
+\subsection{Lo que no cambia y lo que sí}
+TPR y FPR se calculan \emph{dentro} de cada clase, así que no dependen de la proporción de clases. La precisión sí:
+\begin{teorema}
+Con prevalencia $\pi$ y un corte con tasas $\mathrm{TPR},\mathrm{FPR}$,
+\[
+\mathrm{Precisión}(\pi)=\frac{\pi\,\mathrm{TPR}}{\pi\,\mathrm{TPR}+(1-\pi)\,\mathrm{FPR}} .
+\]
+\end{teorema}
+\begin{proof}
+Por el teorema de Bayes, $\P(Y=1\mid \text{contactado})=\dfrac{\P(\text{contactado}\mid Y=1)\P(Y=1)}{\P(\text{contactado})}$,
+y $\P(\text{contactado})=\pi\,\mathrm{TPR}+(1-\pi)\,\mathrm{FPR}$ por probabilidad total.
+\end{proof}
+
+\fig[0.78]{precision_vs_prevalence}
+
+\begin{dato}
+En el top 10\% del ranking, $\mathrm{TPR}=0.161$ y $\mathrm{FPR}=0.040$. Con la muestra, la precisión es 80\%; a
+6.1\% de churn real cae a 21\%, y a 3\% a 11\%. Por eso una campaña fija al top 10\% que gana \$258k en la muestra
+\emph{pierde} \$14k por cada 100k clientes a 6.1\% de churn.
+\end{dato}
+
+\subsection{Corrección de prior para cada cliente}
+Si el modelo está calibrado en la muestra, la probabilidad en una población con prevalencia $\pi$ es
+\[
+\frac{p_{\text{real}}}{1-p_{\text{real}}}=\frac{\hat p}{1-\hat p}\cdot\frac{\pi/(1-\pi)}{\pi_s/(1-\pi_s)} .
+\]
+\begin{proof}[Justificación]
+Las odds posteriores son odds a priori por razón de verosimilitudes:
+$\frac{\P(Y=1\mid x)}{\P(Y=0\mid x)}=\frac{\P(Y=1)}{\P(Y=0)}\cdot\frac{f(x\mid Y=1)}{f(x\mid Y=0)}$. Muestrear de forma
+balanceada cambia solo las odds a priori; la razón de verosimilitudes (lo que aprende el modelo sobre $x$) es la misma.
+Dividir por las odds de la muestra y multiplicar por las reales da el resultado.
+\end{proof}
+
+\fig[0.65]{prior_shift}
+
+\begin{intuicion}
+Un 0.8 del modelo no significa ``80\% de probabilidad de irse'' en la vida real: significa ``bastante más riesgo que
+el promedio''. Al bajar el promedio de 50\% a 6\%, ese mismo cliente pasa a $\approx 25\%$.
+\end{intuicion}
+
+%=====================================================================
+\section{Decidir a quién contactar: beneficio esperado}
+
+Sea $s$ la probabilidad de que la oferta retenga a un cliente que iba a irse, $c$ el costo de la oferta si se acepta,
+$k$ el costo de contactar, $m=40\%$ el margen y $T=12$ meses el horizonte. Para un cliente con probabilidad real $p_i$
+y factura mensual $r_i$, su valor si se queda es $V_i=r_i\,m\,T$ y
+\[
+EP_i \;=\; \underbrace{s\,p_i\,V_i}_{\text{valor salvado esperado}}\;-\;\underbrace{(s\,c+k)}_{\text{costo esperado}} .
+\]
+\textbf{Regla:} contactar si y solo si $EP_i>0$. Esto maximiza $\sum_i EP_i\,\mathbf{1}[\text{contactar } i]$,
+porque cada término es independiente: incluir a alguien con $EP_i>0$ siempre suma.
+
+\begin{teorema}[Umbral de equilibrio]
+$EP_i>0 \iff p_i\,r_i>\dfrac{s\,c+k}{s\,m\,T}$. Para una probabilidad fija, el cliente debe pagar al menos
+$r^\star(p)=\dfrac{s\,c+k}{s\,p\,m\,T}$; la frontera es una hipérbola en el plano $(p,r)$.
+\end{teorema}
+
+\fig[0.85]{ep_frontier}
+
+\begin{dato}
+Con 6.1\% de churn: una oferta de equipo de \$40 (20\% de éxito, \$5 de contacto) necesita que el cliente pague
+\$160/mes con riesgo promedio de su segmento, o \$84/mes si está en el quintil de mayor riesgo. Un crédito de \$15
+basta desde \$68 (o \$46). Casi ningún cliente queda por encima de la curva naranja: el subsidio de equipo es una
+herramienta para clientes de alto valor, no una campaña masiva.
+\end{dato}
+
+\begin{intuicion}
+El riesgo solo no basta: un cliente con 30\% de riesgo que paga \$20 vale menos que uno con 15\% que paga \$150.
+Por eso el ranking final no es por riesgo, sino por \emph{riesgo $\times$ valor $-$ costo}.
+\end{intuicion}
+
+%=====================================================================
+\section{Explicar el puntaje: valores de Shapley (SHAP)}
+
+Para un cliente $x$ y el conjunto de variables $N$, la contribución de la variable $j$ es
+\[
+\phi_j=\sum_{S\subseteq N\setminus\{j\}}\frac{|S|!\,(|N|-|S|-1)!}{|N|!}\Big[v(S\cup\{j\})-v(S)\Big],
+\]
+donde $v(S)$ es la predicción esperada conociendo solo las variables de $S$. Es el promedio de lo que aporta $j$
+al entrar en todos los órdenes posibles.
+
+\begin{teorema}[Eficiencia]
+$F(x)=\phi_0+\sum_{j\in N}\phi_j$, con $\phi_0=\E[F(X)]$: las contribuciones suman exactamente el puntaje.
+Shapley es la única atribución que cumple eficiencia, simetría, variable nula y aditividad.
+\end{teorema}
+
+\fig[0.82]{shap_waterfall}
+
+\begin{dato}
+Promediando $|\phi_j|$ en 5{,}000 clientes, la edad del equipo (0.26) y los meses con el operador (0.17) dominan,
+seguidos de la tendencia de uso. Con solo las 10 variables más fuertes el modelo conserva el 98\% de la AUC.
+\end{dato}
+
+%=====================================================================
+\section{Por qué algunos papers reportan 85--90\%: SMOTE y fuga}
+
+SMOTE crea un churner sintético entre un churner $x_i$ y un vecino cercano $x_{nn}$:
+\[
+x_{\text{nuevo}}=x_i+\lambda\,(x_{nn}-x_i),\qquad \lambda\sim U(0,1).
+\]
+Si se aplica \emph{antes} de separar train y test, un punto sintético del test está sobre el segmento entre dos puntos
+del train: el modelo ya ``vio'' su vecindario. La métrica deja de medir generalización.
+
+\fig[0.9]{smote}
+
+\begin{dato}
+Reproduciendo ese error con 10\% de churn: accuracy 0.94 y AUC 0.96 con SMOTE antes de separar, contra AUC 0.67
+haciéndolo bien. Con duplicados en vez de SMOTE, un Random Forest llega a AUC 1.00. Además, con 10\% de churn una
+accuracy de 0.90 es la de predecir siempre ``se queda''.
+\end{dato}
+
+%=====================================================================
+\section{Manejo de datos: colas pesadas y huecos con señal}
+
+\subsection{Recorte y logaritmo para el modelo lineal}
+La regresión logística es lineal en $x$: un valor extremo (por ejemplo, $\Delta$minutos $=31{,}219$) mueve mucho el
+ajuste. Aplicamos $\tilde x=\operatorname{sign}(x')\log(1+|x'|)$ con $x'=\operatorname{clip}(x,q_{0.01},q_{0.99})$,
+donde los cuantiles se calculan \emph{solo} en el train de cada fold. Los árboles no lo necesitan: solo usan el orden
+de los valores.
+
+\fig{tails}
+
+\begin{dato}
+La regresión logística pasa de AUC 0.632 a 0.648 (+0.017). En XGBoost, marcar los huecos que predicen churn
+(por ejemplo, líneas que pagan con 0 minutos: 80\% de churn) suma +0.0018.
+\end{dato}
+
+%=====================================================================
+\section{¿Funciona la oferta? Tamaño del piloto}
+
+El modelo dice quién está en riesgo, no si la oferta lo retiene. Eso se mide con un experimento: grupo con oferta y
+grupo de control. Para detectar una reducción $\delta$ en la tasa de churn con significancia $\alpha=0.05$ (dos colas)
+y potencia $1-\beta$,
+\[
+n_{\text{por grupo}}=\frac{2\,(z_{1-\alpha/2}+z_{1-\beta})^2\,\bar p\,(1-\bar p)}{\delta^2}.
+\]
+\begin{proof}[Origen]
+La diferencia de proporciones $\hat p_C-\hat p_T$ es aproximadamente normal con varianza $2\bar p(1-\bar p)/n$. Se
+pide que la probabilidad de superar el valor crítico $z_{1-\alpha/2}\,\mathrm{EE}$ cuando la diferencia real es
+$\delta$ sea $1-\beta$; despejando $n$ se obtiene la fórmula.
+\end{proof}
+
+\fig[0.75]{sample_size}
+
+\begin{dato}
+Con $\bar p=18\%$ (churn esperado en el grupo contactado) y potencia 80\%: unos 1{,}450 clientes por grupo detectan 4
+puntos de reducción y unos 5{,}800 detectan 2. Como $n\propto 1/\delta^2$, buscar la mitad del efecto cuesta cuatro
+veces más clientes.
+\end{dato}
+
+%=====================================================================
+\section{Resumen}
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Pregunta & Herramienta & Resultado \\
+\midrule
+¿Quién se va? & Boosting con log-loss & $\hat p(x)$ para cada cliente \\
+¿Ordena bien? & AUC (Mann--Whitney) + bootstrap & 0.698, IC $[0.692, 0.703]$ \\
+¿Mejoró de verdad? & CV pareada & $+0.0018 \pm 0.0003$ \\
+¿Las probabilidades valen? & Calibración, Brier & 0.220 vs 0.250 \\
+¿Y con churn real? & Bayes, corrección de prior & precisión 80\% $\to$ 21\% \\
+¿A quién contactar? & Beneficio esperado & si $s\,p\,r\,m\,T>s\,c+k$ \\
+¿Por qué ese puntaje? & Valores de Shapley & equipo, antigüedad, uso \\
+¿La oferta funciona? & Prueba de proporciones & $\sim$1{,}450 clientes por grupo \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Referencias.}
+Chen y Guestrin (2016), \emph{XGBoost}, KDD. Hanley y McNeil (1982), \emph{The meaning and use of the area under a
+ROC curve}, Radiology. Saerens, Latinne y Decaestecker (2002), \emph{Adjusting the outputs of a classifier to new a
+priori probabilities}, Neural Computation. Lundberg y Lee (2017), \emph{SHAP}, NeurIPS. Chawla et al. (2002),
+\emph{SMOTE}, JAIR. Lemmens y Gupta (2020), \emph{Managing churn to maximize profits}, Marketing Science.
+Ascarza (2018), \emph{Retention futility}, JMR. Efron y Tibshirani (1993), \emph{An Introduction to the Bootstrap}.
+
+\end{document}
