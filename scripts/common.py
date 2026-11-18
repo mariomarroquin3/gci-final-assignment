@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import train_test_split
 
@@ -98,3 +99,23 @@ PLAIN_LABELS = {
 
 def plain(name):
     return PLAIN_LABELS.get(name, name)
+
+
+class SkewWinsorizer(BaseEstimator, TransformerMixin):
+    """For linear models only: clip heavy-tailed columns to the training p1/p99 and apply a signed log.
+    Limits are learned in fit(), so inside a pipeline the validation fold never informs them."""
+
+    def __init__(self, min_unique=20):
+        self.min_unique = min_unique
+
+    def fit(self, X, y=None):
+        X = pd.DataFrame(X)
+        self.cols_ = [c for c in X.columns if X[c].nunique() > self.min_unique and not str(c).endswith("_was_missing")]
+        self.lo_, self.hi_ = X[self.cols_].quantile(0.01), X[self.cols_].quantile(0.99)
+        return self
+
+    def transform(self, X):
+        X = pd.DataFrame(X).copy()
+        v = X[self.cols_].clip(self.lo_, self.hi_, axis=1)
+        X[self.cols_] = np.sign(v) * np.log1p(v.abs())
+        return X

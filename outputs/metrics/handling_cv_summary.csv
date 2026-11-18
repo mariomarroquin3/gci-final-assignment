@@ -1,0 +1,5 @@
+variant,auc_mean,auc_std,delta,delta_se
+LogReg + DQ fixes + log/winsorize,0.6482,0.0021,0.0166,0.001
+LogReg current,0.6316,0.0007,,
+XGBoost + DQ fixes,0.6985,0.0036,0.0018,0.0003
+XGBoost current,0.6967,0.0033,,

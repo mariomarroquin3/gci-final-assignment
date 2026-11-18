@@ -171,8 +171,9 @@ panel(fig, 0.055, 0.80, 0.42, 0.30, "Data",
       "1:1 join on Customer_ID, no duplicates. Target: churn (left 31–60 days after the observation date). "
       "Balanced sample: 49.56% churn, not the true churn rate.", ACCENT, wrap=52)
 panel(fig, 0.515, 0.80, 0.42, 0.30, "Quality checks",
-      "19 near-duplicate feature pairs removed. Missing values: median imputation + missingness flags "
-      "(native handling gives the same AUC). No target leakage: max |r| with churn = 0.11.", TEAL, wrap=52)
+      f"Gaps are not random: dormant lines (paying, 0 minutes) churn {N['dq_dormant']}, so gaps get flags before "
+      f"imputing ({N['dq_xgb_delta']} AUC). Invalid negative values set to 0. 19 duplicate pairs removed; "
+      "no target leakage (max |r| = 0.11).", TEAL, wrap=52)
 steps = [
     ("1 · Explore", "Segment churn by tenure, device, usage, value and region; find mechanisms, not just correlations"),
     ("2 · Model", "5 models, stratified 70/30 split, 5-fold CV for selection, bootstrap CIs on the test set"),

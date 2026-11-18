@@ -174,6 +174,14 @@ def _insights():
     bm = pd.read_csv(MET / "churn_by_tenure_month.csv").set_index("months").churn_rate
     second = bm.loc[23:25]
     I["second_cliff"] = f"{100 * second.min():.0f}–{100 * second.max():.0f}%"
+    dq = pd.read_csv(MET / "dq_issues.csv").set_index("check")
+    dorm = dq.loc["Paying but not using: 0 minutes with a positive bill"]
+    I["dq_dormant"], I["dq_dormant_n"] = pct(dorm.churn_rate), f"{dorm.n:,.0f}"
+    I["dq_change"] = pct(dq.loc["Usage-change fields missing while usage present", "churn_rate"])
+    I["dq_usage_missing"] = pct(dq.loc["All usage averages missing (rev_Mean ... roam_Mean)", "churn_rate"])
+    hc = pd.read_csv(MET / "handling_cv_summary.csv").set_index("variant")
+    I["dq_xgb_delta"] = f"{hc.loc['XGBoost + DQ fixes', 'delta']:+.4f}"
+    I["dq_lr_delta"] = f"{hc.loc['LogReg + DQ fixes + log/winsorize', 'delta']:+.3f}"
     I["be_renewal"], I["be_renewal_top"] = be_rev("Renewal credit", "segment-average churn"), be_rev("Renewal credit", "top-quintile churn")
     return I
 

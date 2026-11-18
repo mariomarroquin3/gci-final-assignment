@@ -1,6 +1,7 @@
 Features - resumen
-Matriz final: (100000, 230)
+Matriz final: (100000, 236)
 Duplicados eliminados: 11
 Features nuevas: old_device, usage_decline, rev_intensity, care_rate, fail_rate, mou_momentum, rev_momentum, overage_ratio
+Flags de calidad: usage_missing, change_missing, price_missing, demo_block_missing, zero_usage_paid, low_usage
 Flags de missing creados: 4
 NAs restantes: 0

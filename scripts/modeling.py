@@ -21,7 +21,7 @@ from xgboost import XGBClassifier
 from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.pipeline import make_pipeline
 
-from common import SEED, BASE, XGB_PARAMS, load_model_matrix, split, bootstrap_ci
+from common import SEED, BASE, XGB_PARAMS, SkewWinsorizer, load_model_matrix, split, bootstrap_ci
 from lightgbm import LGBMClassifier
 
 FIG = BASE / "outputs/figures/modeling"
@@ -34,7 +34,8 @@ print(f"train {X_tr.shape} / test {X_te.shape}")
 
 models = {
     "Baseline (moda)": DummyClassifier(strategy="most_frequent", random_state=SEED),
-    "Logistic Regression": LogisticRegression(max_iter=2000, random_state=SEED),
+    # linear model gets clipped + log-transformed inputs (heavy tails hurt it; +0.017 AUC, EXPERIMENTS #13)
+    "Logistic Regression": make_pipeline(SkewWinsorizer(), StandardScaler(), LogisticRegression(max_iter=2000, random_state=SEED)),
     "Random Forest": RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=SEED),
     "XGBoost": XGBClassifier(**XGB_PARAMS),
     "LightGBM": LGBMClassifier(n_estimators=400, learning_rate=0.05, num_leaves=31,
@@ -42,28 +43,18 @@ models = {
                                random_state=SEED, n_jobs=-1, verbose=-1),
 }
 
-# escalado solo para LogReg
-scaler = StandardScaler()
-X_tr_s = scaler.fit_transform(X_tr)
-X_te_s = scaler.transform(X_te)
-
 # Model selection uses 5-fold CV on the TRAIN set only; the test set is scored once, after choosing.
 cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
 cv_auc = {}
 for name, m in models.items():
-    est = make_pipeline(StandardScaler(), m) if name == "Logistic Regression" else m
-    s = cross_val_score(est, X_tr, y_tr, cv=cv, scoring="roc_auc")
+    s = cross_val_score(m, X_tr, y_tr, cv=cv, scoring="roc_auc")
     cv_auc[name] = (float(s.mean()), float(s.std()))
     print(f"{name:22s} CV AUC {s.mean():.4f} +/- {s.std():.4f}", flush=True)
 
 rows, probas = [], {}
 for name, m in models.items():
-    if name == "Logistic Regression":
-        m.fit(X_tr_s, y_tr)
-        p = m.predict_proba(X_te_s)[:, 1]
-    else:
-        m.fit(X_tr, y_tr)
-        p = m.predict_proba(X_te)[:, 1] if hasattr(m, "predict_proba") else m.predict(X_te)
+    m.fit(X_tr, y_tr)
+    p = m.predict_proba(X_te)[:, 1]
     probas[name] = p
     pred = (p >= 0.5).astype(int)
     rows.append({

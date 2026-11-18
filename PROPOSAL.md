@@ -16,13 +16,13 @@ Reweighting (`roi_prevalence.py`), 100k customers, 20% offer success, $40 offer:
 
 | Assumed monthly churn | Top-10% precision | Net impact | ROI |
 |---|---|---|---|
-| 49.6% (sample as-is) | 78.9% | +$250k | 192% |
-| 6.1% | 19.8% | −$17k | −27% |
-| 3.0% | 10.5% | −$36k | −61% |
-| 2.0% | 7.2% | −$42k | −73% |
+| 49.6% (sample as-is) | 79.9% | +$258k | 198% |
+| 6.1% | 20.8% | −$14k | −22% |
+| 3.0% | 11.1% | −$33k | −58% |
+| 2.0% | 7.6% | −$39k | −71% |
 
 Uncertainty (bootstrap over the 30k test customers, 300 draws; `roi_prevalence_ci.csv`): the 95% interval
-of the top-10% net impact is $238k to $265k on the sample as-is and −$21k to −$12k at 6.1% churn, so the loss
+of the top-10% net impact is $245k to $272k on the sample as-is and −$18k to −$10k at 6.1% churn, so the loss
 at realistic churn is not noise. Capping revenue at its 99th percentile ($228) moves the point estimates by
 less than 1–2%, so the heavy revenue tail is not what drives the result.
 
@@ -33,8 +33,8 @@ This is also a stronger story: it is exactly what Ascarza (2018) and Lemmens & G
 ## 2. Revised proposal: a three-layer retention engine
 
 **Layer 1 — Score and rank (what the PoC proves).** XGBoost churn score (test AUC 0.698, 95% CI 0.692–0.703;
-5-fold CV on train 0.694; tuned blend 0.6997, inside the CI; ~0.70 is the dataset's signal ceiling). At the 0.5 threshold the model
-misses 35% of churners, so it is a ranking tool, not a verdict. The 85–90% accuracies reported in some papers do not transfer:
+5-fold CV on train 0.696; tuned blend 0.6997, inside the CI; ~0.70 is the dataset's signal ceiling). At the 0.5 threshold the model
+misses 36% of churners, so it is a ranking tool, not a verdict. The 85–90% accuracies reported in some papers do not transfer:
 reproducing the SMOTE-before-split setup gives accuracy 0.94 / AUC 0.97 on the *same data* where the
 honest AUC is 0.67 (EXPERIMENTS #5).
 
@@ -44,8 +44,8 @@ churn probability and `V_i = revenue × 40% margin × 12 months`. At 100k custom
 
 | Churn | Offer | Contacted | Expected retained | Net impact | ROI |
 |---|---|---|---|---|---|
-| 6.1% | Device Refresh ($40, 20% success) | 3.9% of base | 124 | $25k | 49% |
-| 6.1% | Loyalty credit ($15, 15% success) | 14.5% | 298 | $54k | 70% |
+| 6.1% | Device Refresh ($40, 20% success) | 4.0% of base | 129 | $26k | 51% |
+| 6.1% | Loyalty credit ($15, 15% success) | 14.5% | 304 | $55k | 72% |
 | 3.0% | Device Refresh | 0.6% | 10 | $3k | 40% |
 | 3.0% | Loyalty credit | 3.5% | 48 | $9k | 50% |
 
@@ -92,8 +92,8 @@ The last row is a finding worth showing: the intuitive story ("bad network → c
    about +$48k per 30 days at 6.1% churn and +$8k at 3.0%.
 
 7. **A 10-variable scorecard is enough.** The 10 strongest variables (handset age, tenure, usage trend, plan fee,
-   bill and handset price) reach AUC 0.683 vs 0.697 with all 228 and almost the same top-decile precision (78.3% vs
-   79.0%); the same 10 are selected in every CV fold. Contract-cycle features add nothing (−0.0003) and there is
+   bill and handset price) reach AUC 0.683 vs 0.698 with all 234 and almost the same top-decile precision (78.2% vs
+   79.4%); the same 10 are selected in every CV fold. Contract-cycle features add nothing (−0.0003) and there is
    no second cliff at months 23–25 (48–52%), so the renewal cliff is a one-time event (`scripts/parsimony_cv.py`).
 
 The out-of-fold scores used for the segment tables come from a 5-fold model, so every score was produced by a

@@ -1,20 +1,20 @@
 ROI reponderado por prevalencia (exito 20%, 100k clientes, mismos costos que roi_model.py)
 
 Muestra tal cual (49.6%)
-  top10%: contactados 10,000, precision 78.9%, retenidos 1,578, neto $249,800, ROI 192%
-  mejor profundidad (max neto): 50.0% -> neto $1,055,807, ROI 162%
+  top10%: contactados 10,000, precision 79.9%, retenidos 1,599, neto $257,878, ROI 198%
+  mejor profundidad (max neto): 50.0% -> neto $1,057,304, ROI 163%
 
 Alta (6.1% - Centroamerica, America Movil Q2-25)
-  top10%: contactados 4,899, precision 19.8%, retenidos 194, neto $-16,947, ROI -27%
-  mejor profundidad (max neto): 1.0% -> neto $-148, ROI -4%
+  top10%: contactados 4,720, precision 20.8%, retenidos 197, neto $-13,618, ROI -22%
+  mejor profundidad (max neto): 1.0% -> neto $493, ROI 15%
 
 Media (3.0% - Mexico, America Movil Q2-25)
-  top10%: contactados 4,536, precision 10.5%, retenidos 96, neto $-35,973, ROI -61%
-  mejor profundidad (max neto): 1.0% -> neto $-1,208, ROI -42%
+  top10%: contactados 4,343, precision 11.1%, retenidos 97, neto $-32,982, ROI -58%
+  mejor profundidad (max neto): 1.0% -> neto $-762, ROI -29%
 
 Baja (2.0%)
-  top10%: contactados 4,418, precision 7.2%, retenidos 64, neto $-42,110, ROI -73%
-  mejor profundidad (max neto): 1.0% -> neto $-1,550, ROI -58%
+  top10%: contactados 4,222, precision 7.6%, retenidos 65, neto $-39,229, ROI -71%
+  mejor profundidad (max neto): 1.0% -> neto $-1,167, ROI -48%
 
 
 Sensibilidad top10% por exito y escenario (neto USD / ROI%):
@@ -22,15 +22,15 @@ Sensibilidad top10% por exito y escenario (neto USD / ROI%):
                                                  net_impact                 roi_pct          
 success                                                 0.1     0.2     0.3     0.1  0.2  0.3
 scenario                                                                                     
-Alta (6.1% - Centroamerica, America Movil Q2-25)     -20722  -16947  -13173     -47  -27  -16
-Baja (2.0%)                                          -32101  -42110  -52120     -81  -73  -69
-Media (3.0% - Mexico, America Movil Q2-25)           -29325  -35973  -42621     -72  -61  -55
-Muestra tal cual (49.6%)                              99900  249800  399700     111  192  235
+Alta (6.1% - Centroamerica, America Movil Q2-25)     -18608  -13618   -8627     -44  -22  -11
+Baja (2.0%)                                          -30168  -39229  -48289     -79  -71  -67
+Media (3.0% - Mexico, America Movil Q2-25)           -27349  -32982  -38615     -70  -58  -52
+Muestra tal cual (49.6%)                             103939  257878  411817     115  198  242
 
 Incertidumbre top10%, exito 20% (bootstrap 300 sobre clientes del test; ingreso acotado a p99 = $228):
 
                                         scenario  depth_pct  success  net_impact  ci95_low  ci95_high  net_impact_rev_capped_p99
-                        Muestra tal cual (49.6%)         10      0.2      249800    237729     265066                     247853
-Alta (6.1% - Centroamerica, America Movil Q2-25)         10      0.2      -16947    -20714     -11932                     -17187
-      Media (3.0% - Mexico, America Movil Q2-25)         10      0.2      -35973    -39663     -31421                     -36091
-                                     Baja (2.0%)         10      0.2      -42110    -45817     -37662                     -42189
+                        Muestra tal cual (49.6%)         10      0.2      257878    244980     271938                     254174
+Alta (6.1% - Centroamerica, America Movil Q2-25)         10      0.2      -13618    -18159      -9766                     -14074
+      Media (3.0% - Mexico, America Movil Q2-25)         10      0.2      -32982    -37202     -29561                     -33206
+                                     Baja (2.0%)         10      0.2      -39229    -43180     -35888                     -39378
