@@ -44,13 +44,18 @@ churn probability and `V_i = revenue × 40% margin × 12 months`. At 100k custom
 
 | Churn | Offer | Contacted | Expected retained | Net impact | ROI |
 |---|---|---|---|---|---|
-| 6.1% | Device Refresh ($40, 20% success) | 4.0% of base | 129 | $26k | 51% |
-| 6.1% | Loyalty credit ($15, 15% success) | 14.5% | 304 | $55k | 72% |
-| 3.0% | Device Refresh | 0.6% | 10 | $3k | 40% |
-| 3.0% | Loyalty credit | 3.5% | 48 | $9k | 50% |
+| 6.1% | Device Refresh ($40, 20% success) | 2.5% of base | 65 | $15k | 48% |
+| 6.1% | Loyalty credit ($15, 15% success) | 10.0% | 174 | $35k | 65% |
+| 3.0% | Device Refresh | 0.3% | 5 | $2k | 36% |
+| 3.0% | Loyalty credit | 2.0% | 22 | $5k | 48% |
 
-Per 30-day window. Annualised at 6.1% churn that is roughly $0.3–0.65M for a 100k base — real, but a fraction of the
+Per 30-day window. Annualised at 6.1% churn that is roughly $0.2–0.4M for a 100k base — real, but a fraction of the
 old headline.
+
+**Correction (2026-11-19).** Earlier versions summed the balanced sample as if it were the real base, which
+over-represents churners and overstated these totals by ~35–40% (for example $55k instead of $35k). Every total now
+weights churners by π/π_s and stayers by (1−π)/(1−π_s) (`common.population_weights`); the weighted average of the
+re-scaled probabilities then matches the target churn (6.03% vs 6.1%).
 
 ### 1b. Bug found during the audit
 
@@ -80,18 +85,27 @@ The last row is a finding worth showing: the intuitive story ("bad network → c
    churn rises from 34.1% (newest handsets) to 57.1% (oldest): the device-age mechanism. Two levers, two offers.
 2. **Churn is value-neutral.** Churners pay $58 on average vs $59 for stayers; churn is 51% in the low-revenue
    tier vs 49% in the high tier, which pays 3.8× more. Rank by expected profit, not by risk alone.
-3. **Break-even revenue (6.1% monthly churn).** A $15 renewal credit pays for customers paying ≥ $68/month
-   ($46 if top-risk quintile); a $40 device offer needs ≥ $161/month ($85 top-risk). Handset subsidies are a
+3. **Break-even revenue (6.1% monthly churn).** A $15 renewal credit pays for customers paying ≥ $81/month
+   ($50 if top-risk quintile); a $40 device offer needs ≥ $182/month ($92 top-risk). Handset subsidies are a
    premium-tier tool; renewal and reactivation credits are the volume lever.
 4. **Cost of doing nothing (per 100k customers).** At 6.1% monthly churn, 6,100 customers and $355k of
    monthly revenue leave each month ($4.3M over the next 12 months); at 3.0%, 3,000 customers and $175k.
 5. **Handset signals.** Churn passes the average at ~300 days of handset age (coinciding with the first renewal
    window); phones up to $30 churn 57% vs 41% above $150; refurbished 53% vs 49% new.
-6. **Segment playbook** (mutually exclusive, offer costs and success rates are assumptions): renewal window
-   +$21k (ROI 79%), near-zero usage +$2k, aged handset +$3k, rest of base (EP > 0 only) +$22k, total
-   about +$48k per 30 days at 6.1% churn and +$8k at 3.0%.
+6. **Where churn comes from and segment playbook** (mutually exclusive, weighted to 100k real customers, offer
+   costs and success rates are assumptions). Share of churners: renewal window 24%, aged handset 25%, near-zero usage
+   4%, usage falling on a handset > 300 days 5%, overage on a handset > 300 days 9% (the last two from a depth-3 tree on
+   the remaining customers); **33% show no mechanism**. Net per 30 days at 6.1% churn: renewal +$12k, near-zero +$1k,
+   aged handset +$2k, usage falling +$1k, overage (plan right-sizing) +$6k, no mechanism (EP > 0 only) +$10k; total
+   about +$31k (+$5k at 3.0%).
+7. **How much churn it removes.** With today's assumed success (credits 15%, device 20%) the playbook contacts ~8,400
+   and keeps ~148 customers a month per 100k: churn 6.10% → 5.95% (−2.4% relative; −0.7% at 3.0% churn), at ~$317
+   per customer kept. A 5% cut needs offers that work ~22% of the time and a 10% cut ~36%: that is the pilot's target.
+8. **The unexplained third** looks like stayers (newer handsets, stable or rising usage, 25% in their first year), so
+   no model can flag it with these data. Request exit reasons, porting requests, contract end dates and monthly
+   payment/usage history.
 
-7. **A 10-variable scorecard is enough.** The 10 strongest variables (handset age, tenure, usage trend, plan fee,
+9. **A 10-variable scorecard is enough.** The 10 strongest variables (handset age, tenure, usage trend, plan fee,
    bill and handset price) reach AUC 0.683 vs 0.698 with all 234 and almost the same top-decile precision (78.2% vs
    79.4%); the same 10 are selected in every CV fold. Contract-cycle features add nothing (−0.0003) and there is
    no second cliff at months 23–25 (48–52%), so the renewal cliff is a one-time event (`scripts/parsimony_cv.py`).

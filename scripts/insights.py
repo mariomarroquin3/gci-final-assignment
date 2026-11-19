@@ -15,7 +15,7 @@ import pandas as pd
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from xgboost import XGBClassifier
 
-from common import BASE, MET, PROC, SEED, XGB_PARAMS, load_model_matrix, load_raw
+from common import BASE, MET, PROC, SEED, XGB_PARAMS, load_model_matrix, load_raw, population_weights, prior_shift
 
 SLIDES = BASE / "outputs/figures/slides"
 N_BASE, MARGIN, MONTHS = 100_000, 0.40, 12
@@ -39,10 +39,6 @@ raw["score"] = oof.values
 raw["rev"] = raw["rev_Mean"].clip(lower=0)
 
 
-def prior_shift(score, pi_sample, pi_real):
-    s = score.clip(1e-6, 1 - 1e-6)
-    odds = s / (1 - s) * (pi_real / (1 - pi_real)) / (pi_sample / (1 - pi_sample))
-    return odds / (1 + odds)
 
 
 # ============ 1. Renewal cliff: tenure window x device age ============
@@ -167,45 +163,130 @@ for col in ["area", "uniqsubs", "asl_flag", "creditcd", "refurb_new"]:
     prof.append(g[g["n"] >= 2000])
 pd.concat(prof).assign(segment=lambda d: d["segment"].astype(str)).to_csv(MET / "insights_profile.csv", index=False)
 
-# ============ 7. Playbook: mutually exclusive segments, offer, expected value ============
+# ============ 7. Where churn comes from + playbook: mutually exclusive segments ============
+# Segments are checked in this order. The two "mid-age handset" groups come from a depth-3 decision tree fitted
+# on the customers left after the first three rules (EXPERIMENTS.md #14); thresholds are rounded.
+raw["mou_trend"] = raw["mou_Mean"] / (raw["avg6mou"] + 1)
+mid_age = raw["eqpdays"] > 300
+rules = [
+    ("Renewal window (months 11-13)", raw["months"].between(11, 13), "Renewal credit"),
+    ("Near-zero usage", raw["mou_Mean"] < 10, "Reactivation credit"),
+    ("Aged handset (> 540d)", raw["eqpdays"] > 540, "Device Refresh"),
+    ("Usage falling, handset > 300d", mid_age & (raw["mou_trend"] < 0.8), "Reactivation credit"),
+    ("Paying overage, handset > 300d", mid_age & (raw["ovrrev_Mean"] > 2), "Plan right-sizing"),
+]
+raw["segment"] = "No clear mechanism"
+assigned = pd.Series(False, index=raw.index)
+for name, mask, _ in rules:
+    m = mask.fillna(False) & ~assigned
+    raw.loc[m, "segment"] = name
+    assigned |= m
+offer_of = {name: offer for name, _, offer in rules}
+offer_of["No clear mechanism"] = "Loyalty credit (EP>0 only)"
+SEG_ORDER = [r[0] for r in rules] + ["No clear mechanism"]
 OFFERS = {"Renewal credit": (15.0, 3.0, 0.15), "Device Refresh": (40.0, 5.0, 0.20),
-          "Reactivation credit": (15.0, 3.0, 0.15), "Loyalty credit (EP>0 only)": (15.0, 3.0, 0.15)}
-seg_of = np.where(raw["months"].between(11, 13), "Renewal window (months 11-13)",
-          np.where(raw["mou_Mean"] < 10, "Near-zero usage",
-          np.where(raw["eqpdays"] > 540, "Aged handset (> 540d)", "Rest of base")))
-raw["segment"] = seg_of
-offer_of = {"Renewal window (months 11-13)": "Renewal credit", "Aged handset (> 540d)": "Device Refresh",
-            "Near-zero usage": "Reactivation credit", "Rest of base": "Loyalty credit (EP>0 only)"}
-scale = N_BASE / len(raw)
-play = []
-for name, d in raw.groupby("segment"):
-    row = {"segment": name, "offer": offer_of.get(name, "-"), "pct_of_base": len(d) / len(raw),
-           "churn_rate_sample": d["churn"].mean(), "mean_revenue": d["rev"].mean()}
-    for pi in (0.061, 0.03):
-        p = prior_shift(d["score"], base_rate, pi)
-        row[f"churn_adj_{pi:.1%}"] = p.mean()
-        if name in offer_of:
-            c_off, c_con, s = OFFERS[offer_of[name]]
-            ep = s * p * d["rev"] * MARGIN * MONTHS - (s * c_off + c_con)
-            sel = ep > 0
-            cost = (s * c_off + c_con) * sel.sum()
-            row[f"contacted_pct_of_segment_{pi:.1%}"] = sel.mean()
-            row[f"net_per_30d_{pi:.1%}"] = ep[sel].sum() * scale
-            row[f"roi_pct_{pi:.1%}"] = 100 * ep[sel].sum() / cost if cost else np.nan
-    play.append(row)
-play = pd.DataFrame(play).sort_values("pct_of_base", ascending=False)
+          "Reactivation credit": (15.0, 3.0, 0.15), "Plan right-sizing": (15.0, 3.0, 0.15),
+          "Loyalty credit (EP>0 only)": (15.0, 3.0, 0.15)}
+
+W = {pi: population_weights(raw["churn"], pi) for pi in (0.061, 0.03)}   # sample -> 100k real customers
+P = {pi: prior_shift(raw["score"].values, base_rate, pi) for pi in (0.061, 0.03)}
+assert all(abs((W[pi] * P[pi]).sum() / N_BASE - pi) < 0.005 for pi in W), "weighted churn must match prevalence"
+
+
+def run_playbook(pi, success_scale=1.0):
+    """Contact a customer iff EP > 0 under its segment's offer; return per-segment totals for 100k customers."""
+    w, p = W[pi], P[pi]
+    rows = []
+    for name in SEG_ORDER:
+        m = (raw["segment"] == name).values
+        c_off, c_con, s = OFFERS[offer_of[name]]
+        s = min(s * success_scale, 1.0)
+        ep = s * p[m] * raw["rev"].values[m] * MARGIN * MONTHS - (s * c_off + c_con)
+        sel = ep > 0
+        wm = w[m]
+        cost = ((s * c_off + c_con) * wm[sel]).sum()
+        rows.append({"segment": name, "offer": offer_of[name],
+                     "pct_of_base": wm.sum() / N_BASE, "pct_of_churners": raw["churn"].values[m].sum() / raw["churn"].sum(),
+                     "churn_rate_sample": raw["churn"].values[m].mean(), "mean_revenue": np.nanmean(raw["rev"].values[m]),
+                     f"churn_adj_{pi:.1%}": (wm * p[m]).sum() / wm.sum(),
+                     f"contacted_{pi:.1%}": wm[sel].sum(), f"contacted_pct_of_segment_{pi:.1%}": wm[sel].sum() / wm.sum(),
+                     f"retained_{pi:.1%}": (wm * s * p[m])[sel].sum(),
+                     f"net_per_30d_{pi:.1%}": (wm * ep)[sel].sum(), f"cost_{pi:.1%}": cost,
+                     f"roi_pct_{pi:.1%}": 100 * (wm * ep)[sel].sum() / cost if cost else np.nan})
+    return pd.DataFrame(rows)
+
+
+p61, p30 = run_playbook(0.061), run_playbook(0.03)
+play = p61.merge(p30[["segment"] + [c for c in p30.columns if c.endswith("3.0%")]], on="segment")
 play.to_csv(MET / "insights_playbook.csv", index=False)
+play[["segment", "pct_of_base", "pct_of_churners", "churn_rate_sample", "churn_adj_6.1%"]].to_csv(
+    MET / "insights_churn_sources.csv", index=False)
+
+# Effect on churn: how much of the monthly churn the playbook removes, per 100k customers
+eff = []
+for pi in (0.061, 0.03):
+    t = play
+    churners = N_BASE * pi
+    retained = t[f"retained_{pi:.1%}"].sum()
+    cost = t[f"cost_{pi:.1%}"].sum()
+    eff.append({"monthly_churn": pi, "churners_per_month": churners, "contacted": t[f"contacted_{pi:.1%}"].sum(),
+                "retained": retained, "churn_after": (churners - retained) / N_BASE,
+                "reduction_pp": 100 * retained / N_BASE, "reduction_relative": retained / churners,
+                "net_per_30d": t[f"net_per_30d_{pi:.1%}"].sum(), "cost": cost,
+                "cost_per_retained": cost / retained if retained else np.nan})
+pd.DataFrame(eff).to_csv(MET / "insights_effect.csv", index=False)
+
+# How the effect depends on the (unknown) success rate of the offers
+curve = []
+for k in np.arange(0.25, 3.01, 0.125):
+    t = run_playbook(0.061, success_scale=k)
+    curve.append({"success_scale": k, "renewal_credit_success": 0.15 * k, "retained": t["retained_6.1%"].sum(),
+                  "reduction_relative": t["retained_6.1%"].sum() / (N_BASE * 0.061),
+                  "net_per_30d": t["net_per_30d_6.1%"].sum(), "contacted": t["contacted_6.1%"].sum()})
+curve = pd.DataFrame(curve)
+curve.to_csv(MET / "insights_effect_curve.csv", index=False)
+
+fig, ax = plt.subplots(1, 2, figsize=(10.4, 4.0))
+ax[0].plot(curve["renewal_credit_success"] * 100, curve["reduction_relative"] * 100, color=ORANGE, marker="o", ms=3)
+ax[0].axvline(15, color=GREY, ls="--", lw=1)
+ax[0].text(15.5, ax[0].get_ylim()[1] * 0.92, "assumed today\n(15% credits, 20% device)", fontsize=8)
+ax[0].set_xlabel("Offer success rate (credits; device offer scales with it)")
+ax[0].set_ylabel("Monthly churn removed (%, relative)")
+ax[0].set_title("How much churn the playbook removes"); ax[0].grid(alpha=.3)
+ax[1].plot(curve["renewal_credit_success"] * 100, curve["net_per_30d"] / 1e3, color=BLUE, marker="o", ms=3)
+ax[1].axvline(15, color=GREY, ls="--", lw=1)
+ax[1].set_xlabel("Offer success rate (credits)"); ax[1].set_ylabel("Net value, USD thousands / 30 days")
+ax[1].set_title("…and what it is worth (100k customers, 6.1% churn)"); ax[1].grid(alpha=.3)
+fig.tight_layout(); fig.savefig(SLIDES / "ins_effect_curve.png"); plt.close(fig)
+
+# Where churn comes from (figure)
+src = play.set_index("segment").loc[SEG_ORDER]
+fig, ax = plt.subplots(figsize=(9.0, 4.4))
+yy = np.arange(len(src))[::-1]
+ax.barh(yy + 0.18, src["pct_of_churners"] * 100, height=0.36, color=[ORANGE] * 5 + [GREY], label="share of churners")
+ax.barh(yy - 0.18, src["pct_of_base"] * 100, height=0.36, color="#c9d6e8", label="share of customers (real base)")
+for y_, v, r in zip(yy, src["pct_of_churners"] * 100, src["churn_rate_sample"] * 100):
+    ax.text(v + 0.6, y_ + 0.18, f"{v:.0f}% of churners · churn {r:.0f}%", va="center", fontsize=8)
+ax.set_yticks(yy); ax.set_yticklabels(src.index, fontsize=9)
+ax.set_xlim(0, 75); ax.set_xlabel("%"); ax.legend(fontsize=8, loc="lower right")
+ax.set_title("Where churn comes from: five mechanisms and what is still unexplained")
+fig.tight_layout(); fig.savefig(SLIDES / "ins_churn_sources.png"); plt.close(fig)
 
 # Break-even monthly revenue: the customer must pay at least this much for the offer to have EP > 0
 be = []
+q5 = (raw["risk_q"] == "Q5 highest").values
 for pi in (0.061, 0.03):
+    w, p = W[pi], P[pi]
     for name, (c_off, c_con, s_) in OFFERS.items():
-        for label, p_ in (("segment-average churn", play.loc[play.offer == name, f"churn_adj_{pi:.1%}"].mean()),
-                          ("top-quintile churn", prior_shift(raw.loc[raw.risk_q == "Q5 highest", "score"], base_rate, pi).mean())):
+        segs = [k for k, v in offer_of.items() if v == name]
+        m = raw["segment"].isin(segs).values
+        for label, p_ in (("segment-average churn", (w[m] * p[m]).sum() / w[m].sum()),
+                          ("top-quintile churn", (w[q5] * p[q5]).sum() / w[q5].sum())):
             be.append({"prevalence": pi, "offer": name, "churn_assumed": label, "p": round(p_, 3),
                        "breakeven_monthly_revenue": round((s_ * c_off + c_con) / (s_ * p_ * MARGIN * MONTHS), 1)})
 pd.DataFrame(be).to_csv(MET / "insights_breakeven.csv", index=False)
 print(pd.DataFrame(be).to_string(index=False))
+print(pd.DataFrame(eff).round(4).to_string(index=False))
 
 print(heat.pivot(index="tenure_band", columns="device_band", values="churn_rate").round(3).to_string())
 print(var.round(3).to_string()); print(by_tier.round(3).to_string())

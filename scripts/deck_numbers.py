@@ -50,6 +50,7 @@ def build():
     N = {}
     x = comp.loc["XGBoost"]
     N["auc"] = f"{x.roc_auc:.3f}"
+    N["auc_lgbm"], N["auc_rf"], N["auc_lr"] = (f"{comp.loc[m, 'roc_auc']:.3f}" for m in ["LightGBM", "Random Forest", "Logistic Regression"])
     N["acc"] = pct(x.accuracy, 1)
     N["cv_auc"] = f"{x.cv_auc_mean:.3f}"
     N["auc_ci"] = f"{ci['auc_ci'][0]:.3f}–{ci['auc_ci'][1]:.3f}"
@@ -156,14 +157,30 @@ def _insights():
         I["play"][name] = {"offer": r["offer"], "share": pct(r["pct_of_base"]), "churn": pct(r["churn_rate_sample"]),
                            "rev": f"${r['mean_revenue']:.0f}", "adj61": pct(r["churn_adj_6.1%"], 1),
                            "net61": usd(r["net_per_30d_6.1%"]), "roi61": f"{r['roi_pct_6.1%']:.0f}%",
-                           "contact61": pct(r["contacted_pct_of_segment_6.1%"])}
+                           "contact61": pct(r["contacted_pct_of_segment_6.1%"]),
+                           "of_churners": pct(r["pct_of_churners"]), "retained61": f"{r['retained_6.1%']:.0f}"}
     I["play_total61"] = usd(play["net_per_30d_6.1%"].sum())
     I["play_total30"] = usd(play["net_per_30d_3.0%"].sum())
+    I["unexplained"] = pct(play.loc["No clear mechanism", "pct_of_churners"])
+    I["explained"] = pct(1 - play.loc["No clear mechanism", "pct_of_churners"])
+    eff = pd.read_csv(MET / "insights_effect.csv").set_index("monthly_churn")
+    e61, e30 = eff.loc[0.061], eff.loc[0.03]
+    I["eff_retained61"] = f"{e61.retained:,.0f}"
+    I["eff_contacted61"] = f"{e61.contacted:,.0f}"
+    I["eff_rel61"], I["eff_rel30"] = pct(e61.reduction_relative, 1), pct(e30.reduction_relative, 1)
+    I["eff_after61"] = pct(e61.churn_after, 2)
+    I["eff_cpr61"] = f"${e61.cost_per_retained:,.0f}"
+    curve = pd.read_csv(MET / "insights_effect_curve.csv")
+    hit = curve[curve.reduction_relative >= 0.10]
+    I["succ_for_10"] = pct(hit.renewal_credit_success.iloc[0]) if len(hit) else "n/a"
+    hit5 = curve[curve.reduction_relative >= 0.05]
+    I["succ_for_5"] = pct(hit5.renewal_credit_success.iloc[0]) if len(hit5) else "n/a"
     be = pd.read_csv(MET / "insights_breakeven.csv")
     def be_rev(offer, churn, prev=0.061):
         return f"${be[(be.offer == offer) & (be.churn_assumed == churn) & (be.prevalence == prev)].breakeven_monthly_revenue.iloc[0]:.0f}"
     I["be_device"], I["be_device_top"] = be_rev("Device Refresh", "segment-average churn"), be_rev("Device Refresh", "top-quintile churn")
     ps = pd.read_csv(MET / "parsimony_summary.csv").set_index("variant")
+    I["n_features"] = f"{int(ps.loc['full', 'n_features'])}"
     I["k10_auc"], I["full_cv_auc"] = f"{ps.loc['top-10', 'auc']:.3f}", f"{ps.loc['full', 'auc']:.3f}"
     I["k10_top"], I["full_top"] = pct(ps.loc["top-10", "top_decile_precision"], 1), pct(ps.loc["full", "top_decile_precision"], 1)
     I["k10_share"] = pct(ps.loc["top-10", "auc"] / ps.loc["full", "auc"])

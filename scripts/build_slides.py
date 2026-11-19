@@ -131,19 +131,19 @@ pdf.savefig(fig); plt.close(fig)
 # ---------------- Slide 2 — Executive summary ----------------
 fig = new_page(pdf, "Executive summary", kicker="Overview")
 bullets(fig, [
-    ("The problem — Company A has no early-warning system for churn. The 100,000-customer sample is "
-     "balanced (49.6% churners), so it is NOT the true churn rate (large operators report 2–6% per month [6]).", {}),
-    (f"Insight 1 — two different mechanisms: a renewal cliff at months 11–13 ({N['cliff_churn']} churn, "
-     f"{N['cliff_newest']} even with the newest handsets) and handset-age decay among long-tenure customers "
-     f"({N['t24_new']} → {N['t24_old']}).", {}),
-    (f"Insight 2 — network quality, overage and care calls do not separate churn ({N['flat_range']}), and churn is "
-     f"value-neutral (churners pay {N['rev_churners']} vs {N['rev_stayers']} for stayers): budget must follow value.", {}),
-    (f"The model — XGBoost ranks risk with ROC-AUC {N['auc']} (95% CI {N['auc_ci']}); the top decile holds "
-     f"~{N['top10']} real churners. It is a ranking tool, so the economics decide how to use it.", {}),
-    (f"The proposal — contact only customers with positive expected profit and match the offer to the driver: "
-     f"+{N['play_total61']} net per 30 days per 100k customers at 6.1% churn. A fixed top-10% campaign "
-     f"(+{N['asis_net']} on the balanced sample) loses money at real churn; a randomized pilot measures uplift first.", {}),
-], y=0.79, dy=0.115, fs=12, wrap=104)
+    ("The problem — Company A has no early-warning system for churn. The sample is balanced (49.6% churners), "
+     "so every money figure is re-scaled to realistic churn (2–6% per month [6]).", {}),
+    (f"Why customers leave — five mechanisms explain {N['explained']} of churners: the first renewal at months 11–13 "
+     f"({N['cliff_churn']} churn), aged handsets, usage that falls or collapses, and overage on mid-age handsets. "
+     f"Network quality and care calls do not separate churn; {N['unexplained']} of churners show no warning signal.", {}),
+    (f"What to do — score every customer (XGBoost, ROC-AUC {N['auc']}, top decile ~{N['top10']} real churners), "
+     "contact only when expected profit is positive, and match the offer to the mechanism.", {}),
+    (f"How much — with today's assumed offer success (15–20%) the playbook keeps ~{N['eff_retained61']} customers a month "
+     f"per 100k (−{N['eff_rel61']} of churn, +{N['play_total61']} net per 30 days at 6.1% churn). Cutting churn by 10% "
+     f"needs offers that work {N['succ_for_10']} of the time: that is the target the pilot must test.", {}),
+    ("How — a 90-day randomized pilot with a no-contact control group, monthly scoring, clear scale/stop rules, "
+     "and exit-reason data to explain the remaining churn.", {}),
+], y=0.80, dy=0.105, fs=11.5, wrap=108)
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 3 — Business context ----------------
@@ -189,7 +189,23 @@ for t, d in steps:
 takeaway(fig, "The sample is balanced, so every dollar figure later is re-scaled to realistic churn (2–6% per month).")
 pdf.savefig(fig); plt.close(fig)
 
-# ---------------- Slide 5 — Renewal cliff vs device decay ----------------
+# ---------------- Slide 5 — Where churn comes from ----------------
+fig = new_page(pdf, f"Where churn comes from: five mechanisms explain {N['explained']} of churners", kicker="Diagnosis")
+add_image(fig, os.path.join(FIG, "slides", "ins_churn_sources.png"), 0.03, 0.80, 0.56, 0.60)
+pl = N['play']
+bullets(fig, [
+    (f"Renewal window {pl['Renewal window (months 11-13)']['of_churners']} and aged handsets "
+     f"{pl['Aged handset (> 540d)']['of_churners']} of churners: the two big mechanisms (next slides).", {}),
+    (f"A depth-3 decision tree on the rest finds two more: usage falling on a handset older than 300 days "
+     f"({pl['Usage falling, handset > 300d']['of_churners']}) and overage on such handsets "
+     f"({pl['Paying overage, handset > 300d']['of_churners']}).", {}),
+    (f"{N['unexplained']} of churners show no warning in usage or billing: newer handsets, stable usage, many in their "
+     "first year. To explain them, request exit reasons, porting requests, contract end dates and payment history.", {}),
+], x=0.62, y=0.78, dy=0.13, fs=11, wrap=40)
+takeaway(fig, "Two thirds of churn has a nameable, targetable cause; the last third needs data Company A already collects.")
+pdf.savefig(fig); plt.close(fig)
+
+# ---------------- Slide 6 — Renewal cliff vs device decay ----------------
 fig = new_page(pdf, "Two different churn mechanisms hide inside 'device age'", kicker="Insight 1")
 add_image(fig, os.path.join(FIG, "slides", "ins_renewal_heatmap.png"), 0.03, 0.80, 0.50, 0.66)
 bullets(fig, [
@@ -221,13 +237,15 @@ pdf.savefig(fig); plt.close(fig)
 fig = new_page(pdf, "What does not drive churn matters as much as what does", kicker="Insight 3")
 add_image(fig, os.path.join(FIG, "slides", "ins_drivers_vs_not.png"), 0.03, 0.80, 0.58, 0.58)
 bullets(fig, [
-    (f"Network quality, overage charges and care calls do not separate churn: {N['flat_range']} in every cut. "
+    (f"Network quality, overage charges and care calls do not separate churn on their own: {N['flat_range']} in every cut. "
      "Fixing the network will not fix retention.", {}),
+    ("Overage matters only in combination: among customers with handsets older than 300 days and stable usage, those "
+     "paying overage churn ~8 points more, so a plan right-sizing offer targets them.", {}),
     (f"Near-zero usage (under 10 min/month, {N['low_use_share']} of the base) churns at {N['low_use']}: "
      "a cheap-to-detect disengagement signal.", {}),
     ("Revenue does not protect a customer: the top revenue quartile churns like the average.", {}),
-], x=0.64, y=0.78, dy=0.12, fs=11.5, wrap=36)
-takeaway(fig, "Do not spend the retention budget on network fixes or overage relief; watch usage collapse instead.")
+], x=0.64, y=0.79, dy=0.085, fs=10.5, wrap=40)
+takeaway(fig, "Do not spend the retention budget on network fixes; watch usage collapse and overage on aging handsets.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 8 — Value neutrality and break-even ----------------
@@ -246,33 +264,21 @@ bullets(fig, [
 takeaway(fig, "Use cheap credits widely and handset subsidies only for high-value customers.")
 pdf.savefig(fig); plt.close(fig)
 
-# ---------------- Slide 9 — Model performance ----------------
-fig = new_page(pdf, f"Model: XGBoost ranks risk at AUC {N['auc']}", kicker="Modeling")
-add_image(fig, os.path.join(FIG, "slides", "model_comparison.png"), 0.055, 0.80, 0.46, 0.62)
+# ---------------- Slide 10 — Model and ranking ----------------
+fig = new_page(pdf, f"Model: XGBoost ranks risk at AUC {N['auc']}; the top decile is {N['top10']} churners", kicker="Modeling")
+add_image(fig, os.path.join(FIG, "slides", "lift_gain.png"), 0.03, 0.74, 0.47, 0.50)
 bullets(fig, [
-    (f"XGBoost — ROC-AUC {N['auc']} (95% CI {N['auc_ci']}), accuracy {N['acc']} on the 30k holdout; "
-     f"5-fold CV on train: {N['cv_auc']}. Public benchmark for this dataset: 0.691.", {}),
-    (f"Ensemble robustness check: tuned XGB+LGBM+CatBoost blend reaches {N['blend_auc']}, inside the CI — "
-     "~0.70 is the dataset's signal ceiling, not a tuning gap.", {}),
-    ("Reading AUC: 0.5 is a coin flip, 1.0 is perfect. ~0.70 means the model orders customers by risk "
-     "well, but cannot label each one: we use it to rank (next slide).", {}),
-    (f"Why not 85–90%? Papers using SMOTE before the split reach that: on this data it gives "
-     f"accuracy {N['smote_acc']} / AUC {N['smote_auc']} vs honest AUC {N['honest_auc']} (test leakage) [11].", {}),
-], x=0.55, y=0.78, dy=0.105, fs=11.5, wrap=54)
-takeaway(fig, "The model is honest and at the data's ceiling; more tuning will not change the business case.")
-pdf.savefig(fig); plt.close(fig)
-
-# ---------------- Slide 10 — Lift / ranking ----------------
-fig = new_page(pdf, f"Ranking power: the top decile is {N['top10']} real churners", kicker="Modeling")
-add_image(fig, os.path.join(FIG, "slides", "lift_gain.png"), 0.055, 0.80, 0.46, 0.62)
-bullets(fig, [
-    (f"Top 10% of the risk ranking: ~{N['top10']} actual churn (95% CI {N['top10_ci']}) — {N['lift_x']} the base rate.", {}),
-    (f"Top 30% captures {N['cap30']} of all churners, top 50% captures {N['cap50']}.", {}),
-    ("Ranking multiplies campaign precision vs contacting everyone; whether it pays depends on "
-     "real churn and offer cost (slide 13).", {}),
-    ("Note: precision here is on the balanced sample; it falls at 2–6% real churn.", {}),
-], x=0.55, y=0.78, dy=0.115, fs=12, wrap=52)
-takeaway(fig, "Ranking lets a campaign reach mostly real churners, which is what makes offers affordable.")
+    (f"5 models on the same split: XGBoost {N['auc']} (95% CI {N['auc_ci']}), LightGBM {N['auc_lgbm']}, Random Forest "
+     f"{N['auc_rf']}, logistic regression {N['auc_lr']}, baseline 0.500. XGBoost accuracy {N['acc']}; 5-fold CV {N['cv_auc']}. "
+     f"Tuned 3-model blend: {N['blend_auc']}, inside the CI, so ~0.70 is the data's ceiling.", {}),
+    ("Reading AUC: 0.5 is a coin flip, 1.0 is perfect. ~0.70 orders customers well but cannot label each one, "
+     "so the model is used to rank.", {}),
+    (f"Ranking: the top 10% holds ~{N['top10']} real churners (CI {N['top10_ci']}), {N['lift_x']} the average; "
+     f"the top 30% captures {N['cap30']} of churners. Precision falls at real churn (slide 13).", {}),
+    (f"Why not 85–90%? SMOTE before the split gives accuracy {N['smote_acc']} / AUC {N['smote_auc']} on this data "
+     f"vs an honest {N['honest_auc']}: test leakage [11].", {}),
+], x=0.50, y=0.78, dy=0.11, fs=11, wrap=58)
+takeaway(fig, "The model is honest and at the data's ceiling; it ranks customers, and the economics decide whom to contact.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 11 — Drivers (SHAP) ----------------
@@ -280,7 +286,7 @@ fig = new_page(pdf, "Ten everyday variables carry almost all of the ranking", ki
 add_image(fig, os.path.join(FIG, "slides", "shap_importance.png"), 0.03, 0.80, 0.50, 0.62)
 bullets(fig, [
     ("What moves the score most: " + ", ".join(N['shap_plain']) + ".", {}),
-    (f"A model with only the 10 strongest variables reaches AUC {N['k10_auc']} vs {N['full_cv_auc']} with all 228 "
+    (f"A model with only the 10 strongest variables reaches AUC {N['k10_auc']} vs {N['full_cv_auc']} with all {N['n_features']} "
      f"({N['k10_share']} of it), and almost the same top-decile precision: {N['k10_top']} vs {N['full_top']} (5-fold CV).", {}),
     (f"The same {N['k10_stable']} variables are selected in every fold: handset, tenure, usage trend and plan data "
      "that any operator already has in billing.", {}),
@@ -290,56 +296,62 @@ takeaway(fig, "Company A can start with a 10-variable scorecard; no data-science
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 12 — Proposal ----------------
-fig = new_page(pdf, "Proposal: a retention engine with a playbook per segment", kicker="Business proposal")
+fig = new_page(pdf, "What to do: one offer per mechanism, sent only when it pays", kicker="Business proposal")
 bullets(fig, [
-    ("Score the full base monthly (ROC-AUC " + N['auc'] + "), then contact a customer only if expected profit > 0: "
-     "success rate × churn probability × 12-month margin, minus offer and contact cost [2].", {}),
-    ("Match the offer to the driver; segments are mutually exclusive, checked in this order (churn probabilities are "
-     "prior-shifted to 6.1% monthly churn).", {}),
-], y=0.80, dy=0.085, fs=12, wrap=104)
-pl = N['play']
-order = ["Renewal window (months 11-13)", "Near-zero usage", "Aged handset (> 540d)", "Rest of base"]
+    ("Rule: contact a customer only if expected profit > 0 — success rate × churn probability × 12-month margin, "
+     "minus offer and contact cost [2]. Probabilities are re-scaled to 6.1% monthly churn; totals are for 100k customers.", {}),
+], y=0.80, dy=0.085, fs=11.5, wrap=110)
+order = ["Renewal window (months 11-13)", "Near-zero usage", "Aged handset (> 540d)", "Usage falling, handset > 300d",
+         "Paying overage, handset > 300d", "No clear mechanism"]
 rows = []
 for name in order:
     r = pl[name]
-    rows.append((name.replace("(", "(").replace("months 11-13", "months 11–13"),
-                 r['share'], r['churn'], r['adj61'], r['offer'], r['net61'] + " (ROI " + r['roi61'] + ")"))
-table(fig, 0.055, 0.58, [(0.055, "Segment"), (0.34, "Base"), (0.41, "Churn (sample)"), (0.53, "Churn @6.1%"),
-                         (0.65, "Offer"), (0.82, "Net / 30 days")], rows, fs=10.5, row_h=0.065)
-fig.text(0.055, 0.235, "\n".join(textwrap.wrap(f"Total: +{N['play_total61']} net per 30 days per 100k customers at 6.1% monthly churn "
-                      f"(+{N['play_total30']} at 3.0%). Offer costs and success rates are assumptions to be measured in the pilot.", 120)),
-         fontsize=11.5, color=INK, ha="left", va="top", fontweight="bold")
-takeaway(fig, "Four segments, four offers, one rule: contact only when the expected profit is positive.")
+    rows.append((name.replace("months 11-13", "months 11–13"), r['of_churners'], r['adj61'], r['offer'],
+                 r['contact61'], r['retained61'], r['net61'] + " (" + r['roi61'] + ")"))
+table(fig, 0.055, 0.69, [(0.055, "Segment"), (0.33, "Churners"), (0.41, "Churn @6.1%"), (0.51, "Offer"),
+                         (0.68, "Contacted"), (0.77, "Kept/month"), (0.86, "Net (ROI)")], rows, fs=10, row_h=0.058)
+fig.text(0.055, 0.25, "\n".join(textwrap.wrap(
+    f"Total: ~{N['eff_contacted61']} contacts and ~{N['eff_retained61']} customers kept per month per 100k, "
+    f"+{N['play_total61']} net per 30 days at 6.1% churn (+{N['play_total30']} at 3.0%). Offer costs and success rates are "
+    "assumptions the pilot will measure.", 125)), fontsize=11, color=INK, ha="left", va="top", fontweight="bold")
+takeaway(fig, "Six segments, five offers, one rule: contact only when the expected profit is positive.")
 pdf.savefig(fig); plt.close(fig)
 
-# ---------------- Slide 13 — ROI ----------------
-fig = new_page(pdf, "The economics hinge on real churn: profit-based targeting pays", kicker="Business proposal")
-add_image(fig, os.path.join(FIG, "slides", "roi_prevalence.png"), 0.03, 0.80, 0.52, 0.70)
+# ---------------- Slide 13 — How much ----------------
+fig = new_page(pdf, "How much: the playbook pays, but cutting churn needs offers that work", kicker="Expected impact")
+add_image(fig, os.path.join(FIG, "slides", "ins_effect_curve.png"), 0.03, 0.80, 0.56, 0.50)
 bullets(fig, [
-    (f"A fixed top-10% campaign ($40 offer, 20% success, 100k base) gives +{N['asis_net']} / ROI {N['asis_roi']} on the "
-     f"balanced sample, but {N['hi_net']} at 6.1% churn (95% CI {N['hi_ci']}) and {N['mid_net']} at 3.0% [6].", {}),
-    (f"One offer for the whole base, targeted by expected profit, at 6.1% churn: Device Refresh +{N['dr61']['net']} ({N['dr61']['base']} of base, ROI {N['dr61']['roi']}); "
-     f"$15 loyalty credit +{N['lc61']['net']} ({N['lc61']['base']} of base, ROI {N['lc61']['roi']}) per 30 days.", {}),
-    (f"At 3.0% churn: +{N['dr30']['net']} to +{N['lc30']['net']}. Smaller, still positive.", {}),
-    ("Assumptions: 40% margin, 12-month horizon, offer costs and success rates to be measured in the pilot.", {}),
-], x=0.55, y=0.78, dy=0.105, fs=11.5, wrap=54)
-takeaway(fig, "The program pays at realistic churn only when targeting follows expected profit.")
+    (f"With today's assumptions (credits 15%, device offer 20% success) the playbook keeps ~{N['eff_retained61']} customers "
+     f"a month per 100k: churn 6.10% → {N['eff_after61']} (−{N['eff_rel61']}), at {N['eff_cpr61']} per customer kept.", {}),
+    (f"Success rate is the lever: −5% of churn needs ~{N['succ_for_5']} success, −10% needs ~{N['succ_for_10']}.", {}),
+    (f"A fixed top-10% campaign with a $40 offer looks like +{N['asis_net']} on the balanced sample but loses "
+     f"money at real churn ({N['hi_net']} per 30 days at 6.1%, {N['mid_net']} at 3.0% [6]): targeting by expected profit is what makes it pay.", {}),
+], x=0.62, y=0.78, dy=0.135, fs=11, wrap=40)
+takeaway(fig, f"Target for the pilot: offers that keep {N['succ_for_10']} of contacted churners would cut churn by 10%.")
 pdf.savefig(fig); plt.close(fig)
 
-# ---------------- Slide 14 — Pilot & risks ----------------
-fig = new_page(pdf, "De-risk before scaling: A/B uplift pilot", kicker="Roadmap")
-panel(fig, 0.055, 0.80, 0.42, 0.42, "Pilot design",
-      "Randomized A/B on customers with EP > 0: offer group vs no-contact holdout. "
-      "Measures (a) true churn rate of the base, (b) uplift, not raw response — high-risk is not persuadable [1], "
-      f"(c) cost per retained. Size: ~{N['n4']} customers per arm detects a 4-point churn reduction "
-      f"(~{N['n2']} for 2 points), assuming ~18% churn in the contacted group. "
-      "Scale only offers with measured ROI > 0.", TEAL, wrap=44)
-panel(fig, 0.515, 0.80, 0.42, 0.42, "Known limitations",
-      "True churn rate unknown: the sample is balanced; ROI is shown at 3% and 6.1%. "
-      "Signal ceiling ~0.70 AUC (3-model ensemble): ranking, not certainty. "
-      f"At the 0.5 threshold the model misses {N['missed_share']} of churners (newer devices, rising usage). "
-      "Offer costs/success are assumptions; dataset ARPU ~$58 should be re-checked against the target market.", RED, wrap=44)
-takeaway(fig, "Approve a randomized pilot: it turns today's assumptions into measured numbers before scaling.")
+# ---------------- Slide 14 — How ----------------
+fig = new_page(pdf, "How: a 90-day randomized pilot, then a monthly retention cycle", kicker="Roadmap")
+steps = [
+    ("Weeks 1–4", "Score the base with the 10-variable scorecard; agree offers, costs and channels; collect exit reasons, "
+                  "porting requests and contract end dates."),
+    ("Weeks 5–12", f"Random split of customers with EP > 0 into offer vs no-contact control (~{N['n4']} per arm detects a "
+                   f"4-point churn cut; ~{N['n2']} for 2 points). Measure churn 31–60 days later."),
+    ("Week 13", "Decide per offer: scale if churn in the offer group is lower than control with ROI > 0; stop otherwise. "
+                "Re-estimate the real churn rate and re-run the economics."),
+    ("Monthly", "Score → select (EP > 0) → send offer → measure against a small permanent control → retrain each quarter."),
+]
+y = 0.79
+for t, d in steps:
+    fig.text(0.055, y, t, fontsize=12.5, color=ACCENT, fontweight="bold", ha="left", va="top")
+    for i, ln in enumerate(textwrap.wrap(d, 100)):
+        fig.text(0.18, y - i * 0.030, ln, fontsize=11, color=INK, ha="left", va="top")
+    y -= 0.115
+panel(fig, 0.055, 0.32, 0.89, 0.15, "KPIs and known limits",
+      "KPIs: churn in offer vs control group (uplift, not response [1]), cost per customer kept, ROI per offer, "
+      f"share of churn explained. Limits: real churn rate unknown; ~0.70 AUC ranks but does not label; the model "
+      f"misses {N['missed_share']} of churners; offer costs and success rates are assumptions.", RED, wrap=120)
+takeaway(fig, "Approve the 90-day pilot: it turns today's assumptions into measured numbers before scaling.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 15 — References ----------------
