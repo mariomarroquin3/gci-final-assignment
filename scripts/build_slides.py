@@ -124,7 +124,7 @@ fig.text(0.06, 0.52,
          "and a segment playbook built on 100,000 customer records and an XGBoost ranking model.",
          fontsize=13.5, color="#c7d2e3", ha="left", va="top")
 fig.text(0.06, 0.16, "MarioMarroquin", fontsize=15, color="white", fontweight="bold", ha="left")
-fig.text(0.06, 0.115, "Global Career Incubator — Final Assignment  ·  November 2026",
+fig.text(0.06, 0.115, "GCI World 2026 — Final Assignment  ·  Matsuo-Iwasawa Lab, The University of Tokyo  ·  November 2026",
          fontsize=10.5, color="#8fb3f5", ha="left")
 pdf.savefig(fig); plt.close(fig)
 
@@ -168,7 +168,7 @@ pdf.savefig(fig); plt.close(fig)
 fig = new_page(pdf, "Data and approach: 100,000 customers, 100 variables, one target", kicker="Data and approach")
 panel(fig, 0.055, 0.80, 0.42, 0.30, "Data",
       "Client.csv: 50 account and demographic variables. Record.csv: 51 usage and billing variables. "
-      "1:1 join on Customer_ID, no duplicates. Target: churn (left 31–60 days after the observation date). "
+      "1:1 join on Customer_ID, no duplicates [10]. Target: churn (left 31–60 days after the observation date). "
       "Balanced sample: 49.56% churn, not the true churn rate.", ACCENT, wrap=52)
 panel(fig, 0.515, 0.80, 0.42, 0.30, "Quality checks",
       f"Gaps are not random: dormant lines (paying, 0 minutes) churn {N['dq_dormant']}, so gaps get flags before "
@@ -228,9 +228,9 @@ bullets(fig, [
      "device age and contract timing are intertwined.", {}),
     (f"Cheap handsets churn more: {N['price_low']} for phones up to $30 vs {N['price_high']} above $150.", {}),
     (f"Refurbished handsets: {N['refurb']} churn vs {N['new_hand']} for new ones.", {}),
-    ("A handset offer only pays where the customer is valuable and the handset is old (break-even on slide 8).", {"fw": "bold"}),
+    ("A handset offer only pays where the customer is valuable and the handset is old (break-even on slide 9).", {"fw": "bold"}),
 ], x=0.66, y=0.78, dy=0.115, fs=11.5, wrap=38)
-takeaway(fig, "Handset age is a signal to target, not a reason to subsidise every old phone.")
+takeaway(fig, "Handset age is a signal to target, not a reason to subsidize every old phone.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 7 — What does not drive churn ----------------
@@ -268,8 +268,8 @@ pdf.savefig(fig); plt.close(fig)
 fig = new_page(pdf, f"Model: XGBoost ranks risk at AUC {N['auc']}; the top decile is {N['top10']} churners", kicker="Modeling")
 add_image(fig, os.path.join(FIG, "slides", "lift_gain.png"), 0.03, 0.74, 0.47, 0.50)
 bullets(fig, [
-    (f"5 models on the same split: XGBoost {N['auc']} (95% CI {N['auc_ci']}), LightGBM {N['auc_lgbm']}, Random Forest "
-     f"{N['auc_rf']}, logistic regression {N['auc_lr']}, baseline 0.500. XGBoost accuracy {N['acc']}; 5-fold CV {N['cv_auc']}. "
+    (f"5 models on the same split: XGBoost [7] {N['auc']} (95% CI {N['auc_ci']}), LightGBM {N['auc_lgbm']}, Random Forest "
+     f"{N['auc_rf']}, logistic regression {N['auc_lr']}, baseline 0.500; public benchmark 0.691 [9]. XGBoost accuracy {N['acc']}; 5-fold CV {N['cv_auc']}. "
      f"Tuned 3-model blend: {N['blend_auc']}, inside the CI, so ~0.70 is the data's ceiling.", {}),
     ("Reading AUC: 0.5 is a coin flip, 1.0 is perfect. ~0.70 orders customers well but cannot label each one, "
      "so the model is used to rank.", {}),
@@ -285,7 +285,7 @@ pdf.savefig(fig); plt.close(fig)
 fig = new_page(pdf, "Ten everyday variables carry almost all of the ranking", kicker="Modeling")
 add_image(fig, os.path.join(FIG, "slides", "shap_importance.png"), 0.03, 0.80, 0.50, 0.62)
 bullets(fig, [
-    ("What moves the score most: " + ", ".join(N['shap_plain']) + ".", {}),
+    ("What moves the score most (SHAP [8]): " + ", ".join(N['shap_plain']) + ".", {}),
     (f"A model with only the 10 strongest variables reaches AUC {N['k10_auc']} vs {N['full_cv_auc']} with all {N['n_features']} "
      f"({N['k10_share']} of it), and almost the same top-decile precision: {N['k10_top']} vs {N['full_top']} (5-fold CV).", {}),
     (f"The same {N['k10_stable']} variables are selected in every fold: handset, tenure, usage trend and plan data "
@@ -299,7 +299,7 @@ pdf.savefig(fig); plt.close(fig)
 fig = new_page(pdf, "What to do: one offer per mechanism, sent only when it pays", kicker="Business proposal")
 bullets(fig, [
     ("Rule: contact a customer only if expected profit > 0 — success rate × churn probability × 12-month margin, "
-     "minus offer and contact cost [2]. Probabilities are re-scaled to 6.1% monthly churn; totals are for 100k customers.", {}),
+     "minus offer and contact cost [2, 3]. Probabilities are re-scaled to 6.1% monthly churn; totals are for 100k customers.", {}),
 ], y=0.80, dy=0.085, fs=11.5, wrap=110)
 order = ["Renewal window (months 11-13)", "Near-zero usage", "Aged handset (> 540d)", "Usage falling, handset > 300d",
          "Paying overage, handset > 300d", "No clear mechanism"]
@@ -377,8 +377,6 @@ for i, r in enumerate(refs, 1):
     for k, ln in enumerate(lines):
         fig.text(0.085, y - k * 0.024, ln, fontsize=10, color=INK, ha="left", va="top")
     y -= 0.022 + len(lines) * 0.024
-fig.text(0.055, 0.105, "AI assistance: this analysis was developed with an AI pair-programming assistant;\nthe conversation URL is listed in the Omnicampus reference field.",
-         fontsize=9.5, color=GREY, ha="left", va="top")
 pdf.savefig(fig); plt.close(fig)
 
 pdf.close()
