@@ -1,10 +1,10 @@
-# GCI Final Assignment — Telecom Churn: Data-Driven Device Refresh Proposal
+# GCI Final Assignment — Telecom Churn: From Prediction to a Retention Playbook
 
 Final capstone project for **GCI (Global Consumer Intelligence) World 2026**, Data Science & AI program of the Matsuo-Iwasawa Laboratory, The University of Tokyo.
 
 **Brief.** Acting as an associate on a proof-of-concept (PoC) engagement for an anonymous wireless operator ("Company A", ~100k subscribers), turn raw usage, billing and account data into a **business proposal with quantified impact** — not just a model.
 
-**Proposal.** A model-targeted **Device Refresh program**: rank all customers by churn risk with XGBoost, and match the retention offer to each customer's driver (device upgrade with financing + trade-in for old-handset customers, alternative offers otherwise). Validated with a transparent ROI model and a phased A/B pilot plan to measure true uplift before scaling.
+**Proposal.** A retention engine: score every customer with XGBoost, contact only those with a positive expected profit, and match the offer to the reason they are likely to leave (renewal window, aged handset, falling usage, overage). Five mechanisms explain 67% of churners. With today's assumed offer success the playbook keeps ~148 customers a month per 100k (−2.4% of churn, +$31k net per 30 days at 6.1% monthly churn); a 90-day randomized pilot measures the real success rate before scaling.
 
 ## Key results
 
@@ -19,12 +19,12 @@ Final capstone project for **GCI (Global Consumer Intelligence) World 2026**, Da
 Test set (30%, seed 42); model chosen by 5-fold CV on the training set (XGBoost 0.696). Source: `outputs/metrics/model_comparison.csv`.
 
 - The target is near 50/50 and per-customer signal is weak → the model is used as a **ranking tool**: the top risk decile contains **~80% real churners** (95% CI 78.3–81.4%).
-- **Economics** (assumptions stated in `outputs/metrics/roi_summary.txt`): a fixed top-10% campaign yields **~$258k net per period, ~198% ROI on the balanced sample**, but loses money at realistic 2–6% churn (see `PROPOSAL.md`); the revised proposal uses profit-based targeting. Data quality is audited in `DATA_REPORT.md`.
+- **Economics** (`outputs/metrics/insights_effect.csv`, `roi_prevalence.txt`): a fixed top-10% campaign shows **~$258k / 198% ROI on the balanced sample** but loses money at realistic 2–6% churn; targeting by expected profit, with totals weighted to the real base, yields **~$31k net per 30 days per 100k customers** at 6.1% churn. Data quality is audited in `DATA_REPORT.md`; the math is in `docs/matematica/`.
 - Top SHAP drivers: `eqpdays` (handset age), `months` (tenure), `change_mou` (usage decline), `mou_momentum` (engineered).
 
 ## Final deliverables (`submissions/`)
 
-- `MarioMarroquin.pdf` — 15-slide business deck (the main graded deliverable).
+- `MarioMarroquin.pdf` — 15-slide business deck: why customers leave, what to do, how much it changes and how to run it.
 - `MarioMarroquin.zip` — notebook submission: the executed notebook plus the scripts, metrics and model it reads (see `HOW_TO_RUN.txt`; data not included).
 - `MarioMarroquin.ipynb` — the same notebook, executed end to end with 0 errors.
 - `REFERENCES_OMNICAMPUS.txt` — reference list for the Omnicampus submission field.
@@ -52,7 +52,7 @@ Test set (30%, seed 42); model chosen by 5-fold CV on the training set (XGBoost 
 uv sync                                   # or: pip install -r requirements-lock.txt
 python scripts/run_all.py --with-eda      # eda -> features -> modeling -> ... -> slides
 python scripts/run_all.py --from modeling # resume from a step; see the docstring for --with-optimize / --with-smote
-python scripts/build_notebook.py && jupyter nbconvert --to notebook --execute notebooks/final_assignment.ipynb --inplace
+python scripts/build_notebook.py && jupyter nbconvert --to notebook --execute notebooks/final_assignment.ipynb --inplace && python scripts/clean_notebook.py
 pytest -q                                 # needs the pipeline outputs under data/processed (not versioned)
 ```
 

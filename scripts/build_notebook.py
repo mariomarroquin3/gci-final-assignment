@@ -27,7 +27,7 @@ cells = []
 md = lambda s: cells.append(nbf.v4.new_markdown_cell(fill(s)))
 code = lambda s: cells.append(nbf.v4.new_code_cell(s))
 
-md("""# GCI Final Assignment — Telecom Churn: A Data-Driven Device Refresh Proposal
+md("""# GCI Final Assignment — Telecom Churn: From Prediction to a Retention Playbook
 
 **GCI World 2026 · Matsuo-Iwasawa Laboratory, The University of Tokyo**
 Author: Mario Alejandro Marroquín
@@ -182,7 +182,7 @@ md("""## 3. Feature engineering — hypothesis-driven
 
 | Feature | Hypothesis |
 |---|---|
-| `old_device` = eqpdays > 400 | Device age drives upgrade-driven churn (lever: Device Refresh) |
+| `old_device` = eqpdays > 400 | Device age drives upgrade-driven churn (lever: handset offer for valuable customers) |
 | `usage_decline` = change_mou < −25% | Disengagement precedes churn (lever: early-warning outreach) |
 | `rev_intensity` = rev_Mean / totmrc_Mean | Value beyond base plan |
 | `care_rate` = custcare_Mean / months | Service friction |
@@ -388,9 +388,9 @@ top20""")
 
 md("""**Reading:** `eqpdays` dominates (2× the second driver) — and it is *actionable*: you cannot change a customer's region or tenure, but you **can** change their device. Usage momentum (`change_mou`, `mou_momentum`) is the second actionable family. Geography/tenure/credit descriptors inform *who* is risky but have no direct lever.
 
-## 7. Business translation — the Device Refresh program
+## 7. Business translation — from risk scores to money
 
-**Offer design (validated against industry practice):** a *pure subsidy* ($150/handset) destroys ROI (single digits vs. ~$236 retained value). The industry standard — **device upgrade with financing + trade-in** (~$40 effective cost per acceptance; GSMA Intelligence: financing is cited as the #1 retention tool by 48% of the industry) — makes the economics work and adds contractual stickiness.
+**Starting point:** a *pure subsidy* ($150/handset) destroys ROI, so the first offer studied is a **device upgrade with financing + trade-in** (~$40 effective cost per acceptance; 48% of industry executives name financing as its #1 retention benefit, Trustonic 2026). Sections 7.1–7.4 then show why a fixed top-10% campaign with this offer only works on the balanced sample, and how targeting by expected profit fixes it.
 
 **Assumptions (all stated):** 40% contribution margin · 12-month retention horizon · $40 offer cost + $5 contact cost · 20% offer success (sensitivity 10–30%; to be validated by an A/B pilot — Ascarza 2018).""")
 
@@ -426,7 +426,7 @@ ax.bar(roi["target_%"].astype(str), roi["net_impact_$"], color="#2c7fb0", alpha=
 ax2.plot(roi["target_%"].astype(str), roi["ROI_%"], marker="o", color="#d95f02", label="ROI %")
 ax.set_xlabel("% of customer base contacted (highest risk first)")
 ax.set_ylabel("Net impact per period (USD)"); ax2.set_ylabel("ROI %")
-ax.set_title("Device Refresh economics: impact and ROI by targeting depth")
+ax.set_title("Fixed top-N% campaign on the balanced sample: impact and ROI by depth")
 ax2.legend(loc="upper left")
 plt.tight_layout(); plt.show()
 
@@ -443,8 +443,7 @@ for s in [0.10, 0.20, 0.30]:
 print("Sensitivity at top-10% targeting (scaled to full base):")
 print(pd.DataFrame(sens).to_string(index=False))
 
-# Offer mix inside the top 10% (segmented by dominant driver, from analysis_deep.py)
-print("\\nRecommended offer mix in top 10%: 45% Device Refresh | 32% engagement | 23% value/plan")""")
+print("\\nThese figures assume the sample's 49.6% churn; section 7.1 re-scales them to realistic churn.")""")
 
 md("""### 7.1 Stress test: the sample is balanced, the real base is not
 
@@ -479,7 +478,7 @@ md("""**Reading:** the same fixed top-10% campaign that nets ~<<asis_net>> on th
 md("""### 7.2 Profit-based targeting (Lemmens & Gupta)
 
 Instead of a fixed decile, contact customer *i* only if expected profit is positive:
-`EP_i = success · p_i · V_i − (success · offer_cost + contact_cost)` with `p_i` the prevalence-adjusted churn probability (odds shift, assuming the score is calibrated on the sample, Brier 0.2197) and `V_i = revenue · margin · 12 months`. Offer costs/success rates other than Device Refresh are **assumptions to be measured in the pilot**.""")
+`EP_i = success · p_i · V_i − (success · offer_cost + contact_cost)` with `p_i` the prevalence-adjusted churn probability (odds shift, assuming the score is calibrated on the sample, Brier 0.2197) and `V_i = revenue · margin · 12 months`. Totals are **weighted** so the balanced test set represents 100k real customers (churners weigh π/π_s, stayers (1−π)/(1−π_s)). Offer costs and success rates are **assumptions to be measured in the pilot**.""")
 
 code("""OFFERS = {"Device Refresh ($40, 20% success)": (40.0, 5.0, 0.20),
           "Loyalty credit ($15, 15% success)": (15.0, 3.0, 0.15)}
@@ -490,12 +489,15 @@ res = []
 for pi in [0.061, 0.030]:
     odds = odds_s * (pi / (1 - pi)) / (pi_s / (1 - pi_s))
     p = odds / (1 + odds)
+    y_ = scored["churn"].values
+    w = np.where(y_ == 1, pi / pi_s, (1 - pi) / (1 - pi_s)); w = w / w.sum() * N_BASE   # sample -> 100k real customers
     for name, (c_off, c_con, s) in OFFERS.items():
-        ep = s * p * V - (s * c_off + c_con)
+        ep = (s * p * V - (s * c_off + c_con)).values
         sel = ep > 0
-        cost = (s * c_off + c_con) * sel.sum() * SCALE
-        res.append({"churn": f"{pi:.1%}", "offer": name, "contacted_%_of_base": round(100 * sel.sum() * SCALE / N_BASE, 1),
-                    "net_impact_$_per_30d": round(ep[sel].sum() * SCALE), "ROI_%": round(100 * ep[sel].sum() * SCALE / cost)})
+        cost = (s * c_off + c_con) * w[sel].sum()
+        res.append({"churn": f"{pi:.1%}", "offer": name, "contacted_%_of_base": round(100 * w[sel].sum() / N_BASE, 1),
+                    "kept_per_month": round((w * s * p.values)[sel].sum()),
+                    "net_impact_$_per_30d": round((w * ep)[sel].sum()), "ROI_%": round(100 * (w * ep)[sel].sum() / cost)})
 pd.DataFrame(res)""")
 
 md("""### 7.3 Why not the 85–90% accuracies reported in some papers?
