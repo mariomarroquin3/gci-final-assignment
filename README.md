@@ -25,7 +25,8 @@ Test set (30%, seed 42); model chosen by 5-fold CV on the training set (XGBoost 
 ## Final deliverables (`submissions/`)
 
 - `MarioMarroquin.pdf` — 15-slide business deck (the main graded deliverable).
-- `MarioMarroquin.ipynb` — self-contained notebook reproducing every number (executed end-to-end, 0 errors).
+- `MarioMarroquin.zip` — notebook submission: the executed notebook plus the scripts, metrics and model it reads (see `HOW_TO_RUN.txt`; data not included).
+- `MarioMarroquin.ipynb` — the same notebook, executed end to end with 0 errors.
 - `REFERENCES_OMNICAMPUS.txt` — reference list for the Omnicampus submission field.
 
 ## Repository structure

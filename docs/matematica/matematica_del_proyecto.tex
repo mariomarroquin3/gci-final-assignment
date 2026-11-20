@@ -234,6 +234,16 @@ Dividir por las odds de la muestra y multiplicar por las reales da el resultado.
 
 \fig[0.65]{prior_shift}
 
+\subsection{Totales: hay que ponderar la muestra}
+La muestra tiene demasiados churners, así que cualquier suma sobre clientes (contactados, retenidos, dinero) debe
+ponderar cada cliente para representar la población real:
+\[
+w_i=\begin{cases}\pi/\pi_s & y_i=1\\ (1-\pi)/(1-\pi_s) & y_i=0\end{cases},\qquad
+\text{Total}=\frac{N}{\sum_j w_j}\sum_i w_i\,g(x_i).
+\]
+Comprobación: el churn ponderado de las probabilidades corregidas, $\sum w_i p_i/\sum w_i$, da 6.03\% frente al
+6.1\% buscado. Sin pesos, las sumas sobrestiman el valor del targeting en un 35--40\%.
+
 \begin{intuicion}
 Un 0.8 del modelo no significa ``80\% de probabilidad de irse'' en la vida real: significa ``bastante más riesgo que
 el promedio''. Al bajar el promedio de 50\% a 6\%, ese mismo cliente pasa a $\approx 25\%$.
@@ -260,8 +270,8 @@ $r^\star(p)=\dfrac{s\,c+k}{s\,p\,m\,T}$; la frontera es una hipérbola en el pla
 
 \begin{dato}
 Con 6.1\% de churn: una oferta de equipo de \$40 (20\% de éxito, \$5 de contacto) necesita que el cliente pague
-\$160/mes con riesgo promedio de su segmento, o \$84/mes si está en el quintil de mayor riesgo. Un crédito de \$15
-basta desde \$68 (o \$46). Casi ningún cliente queda por encima de la curva naranja: el subsidio de equipo es una
+\$182/mes con riesgo promedio de su segmento, o \$92/mes si está en el quintil de mayor riesgo. Un crédito de \$15
+basta desde \$81 (o \$50). Casi ningún cliente queda por encima de la curva naranja: el subsidio de equipo es una
 herramienta para clientes de alto valor, no una campaña masiva.
 \end{dato}
 

@@ -114,7 +114,7 @@ dq = pd.DataFrame([{"check": k, "customers": int(m.sum()), "churn_rate": round(d
                    for k, m in checks.items()])
 dq["vs_average"] = (dq["churn_rate"] - base).round(3)
 print(dq.to_string(index=False))
-print("\nCustomer_ID follows acquisition order (median tenure by ID decile):",
+print("\\nCustomer_ID follows acquisition order (median tenure by ID decile):",
       df.groupby(pd.qcut(df["Customer_ID"], 10, labels=False))["months"].median().tolist())""")
 
 md("""**Reading:** dormant lines (paying with zero minutes, <<dq_dormant_n>> customers) churn at **<<dq_dormant>>**, and customers whose usage-change fields are missing churn at <<dq_change>>; third-party demographic gaps are neutral. So the pipeline adds explicit flags for these gaps *before* imputing, and sets the invalid negative values to 0. With the same CV folds this lifts XGBoost by <<dq_xgb_delta>> AUC (consistent in all 5 folds) and logistic regression by <<dq_lr_delta>> once its heavy tails are clipped and log-transformed. `Customer_ID` follows the acquisition order (the newest IDs have ~9 months of tenure), so it is never used as a feature.""")
@@ -173,7 +173,7 @@ Crossing tenure with device age separates a **renewal cliff** (months 11-13) fro
 code("""heat = pd.read_csv(BASE / "outputs/metrics/insights_renewal_heatmap.csv")
 print("Churn rate by tenure band (rows) and device-age quartile (columns):")
 print(heat.pivot(index="tenure_band", columns="device_band", values="churn_rate").round(3))
-print("\nCustomers per cell:")
+print("\\nCustomers per cell:")
 print(heat.pivot(index="tenure_band", columns="device_band", values="n"))""")
 
 md("""**Reading:** customers in months 11-13 (<<cliff_share>> of the base) churn at <<cliff_churn>> **even with the newest handsets (<<cliff_newest>>)**, so this is a contract-end effect (hypothesis), not a device problem. Among customers with 24+ months, churn rises from <<t24_new>> (newest handsets) to <<t24_old>> (oldest): the device-age mechanism. Two mechanisms call for two offers.""")
@@ -509,19 +509,35 @@ md("""**Reading:** with an honest split the accuracy equals the "always predict 
 
 md("""### 7.4 Churn is value-neutral; segment playbook (from `scripts/insights.py`)
 
-Churners pay <<rev_churners>> on average vs <<rev_stayers>> for stayers, and churn is flat across revenue tiers (<<tier_low_churn>> low tier vs <<tier_high_churn>> high tier, with <<tier_x>> the revenue). So the budget has to follow value. Segments below are mutually exclusive, checked in this order; churn probabilities are prior-shifted to 6.1% monthly churn.""")
+Churners pay <<rev_churners>> on average vs <<rev_stayers>> for stayers, and churn is flat across revenue tiers (<<tier_low_churn>> low tier vs <<tier_high_churn>> high tier, with <<tier_x>> the revenue). So the budget has to follow value.
+
+Segments are mutually exclusive and checked in this order; the two "handset > 300 days" segments come from a depth-3 decision tree on the customers left after the first three rules. Churn probabilities are prior-shifted to 6.1% monthly churn, and **every total is weighted** so the balanced sample represents 100k real customers (churners weigh π/π_s, stayers (1−π)/(1−π_s)); unweighted sums would overstate the value by ~35–40%.""")
 
 code("""play = pd.read_csv(BASE / "outputs/metrics/insights_playbook.csv").set_index("segment")
-cols = ["offer", "pct_of_base", "churn_rate_sample", "churn_adj_6.1%", "mean_revenue", "net_per_30d_6.1%", "roi_pct_6.1%", "net_per_30d_3.0%"]
-print(play.loc[["Renewal window (months 11-13)", "Near-zero usage", "Aged handset (> 540d)", "Rest of base"], cols].round(3).to_string())
-print("\nTotal net per 30 days (100k customers): 6.1% churn $%s | 3.0% churn $%s" % (
-    f"{play['net_per_30d_6.1%'].sum():,.0f}", f"{play['net_per_30d_3.0%'].sum():,.0f}"))
+order = ["Renewal window (months 11-13)", "Near-zero usage", "Aged handset (> 540d)", "Usage falling, handset > 300d",
+         "Paying overage, handset > 300d", "No clear mechanism"]
+cols = ["offer", "pct_of_churners", "churn_rate_sample", "churn_adj_6.1%", "contacted_6.1%", "retained_6.1%", "net_per_30d_6.1%", "roi_pct_6.1%"]
+print(play.loc[order, cols].round(3).to_string())
+tot61, tot30 = play["net_per_30d_6.1%"].sum(), play["net_per_30d_3.0%"].sum()
+print(f"\\nTotal net per 30 days (100k customers): 6.1% churn ${tot61:,.0f} | 3.0% churn ${tot30:,.0f}")
 
 be = pd.read_csv(BASE / "outputs/metrics/insights_breakeven.csv")
-print("\nBreak-even monthly revenue for expected profit > 0 (6.1% churn):")
+print("\\nBreak-even monthly revenue for expected profit > 0 (6.1% churn):")
 print(be[be.prevalence == 0.061][["offer", "churn_assumed", "p", "breakeven_monthly_revenue"]].to_string(index=False))""")
 
 md("""**Reading:** a $15 renewal credit pays for customers paying at least <<be_renewal>>/month (<<be_renewal_top>> in the top-risk quintile); a $40 device offer needs <<be_device>>/month (<<be_device_top>> in the top-risk quintile). Handset subsidies are a premium-tier tool, while renewal and reactivation credits are the volume lever. Total: +<<play_total61>> net per 30 days at 6.1% churn (+<<play_total30>> at 3.0%), offer costs and success rates being assumptions for the pilot.""")
+
+md("""### 7.4b How much churn does the playbook remove?
+
+Retained customers per month = Σ (weight × success rate × churn probability) over the contacted customers. The second table varies the (unknown) success rate of the offers.""")
+
+code("""eff = pd.read_csv(BASE / "outputs/metrics/insights_effect.csv")
+print(eff.round(4).to_string(index=False))
+curve = pd.read_csv(BASE / "outputs/metrics/insights_effect_curve.csv")
+print("\\nEffect at 6.1% churn vs success rate of the credit offers (device offer scales in proportion):")
+print(curve.iloc[::2][["renewal_credit_success", "contacted", "retained", "reduction_relative", "net_per_30d"]].round(3).to_string(index=False))""")
+
+md("""**Reading:** with today's assumed success rates the playbook keeps ~<<eff_retained61>> customers a month per 100k, cutting monthly churn by <<eff_rel61>> (to <<eff_after61>>) at <<eff_cpr61>> per customer kept. It pays, but it does not remove much churn: a 10% cut needs offers that keep ~<<succ_for_10>> of contacted churners (5% needs ~<<succ_for_5>>). That success rate is exactly what the randomized pilot has to measure. <<unexplained>> of churners fall in no mechanism (newer handsets, stable usage, often first-year customers); explaining them needs exit reasons, porting requests, contract end dates and payment history.""")
 
 md("""### 7.5 How few variables does the ranking need? (from `scripts/parsimony_cv.py`)
 
@@ -529,10 +545,10 @@ md("""### 7.5 How few variables does the ranking need? (from `scripts/parsimony_
 
 code("""ps = pd.read_csv(BASE / "outputs/metrics/parsimony_summary.csv")
 print(ps.to_string(index=False))
-print("\nVariables in the top 10 and number of folds (of 5) that selected them:")
+print("\\nVariables in the top 10 and number of folds (of 5) that selected them:")
 print(pd.read_csv(BASE / "outputs/metrics/parsimony_top_features.csv").to_string(index=False))
 bm = pd.read_csv(BASE / "outputs/metrics/churn_by_tenure_month.csv").set_index("months")
-print("\nChurn around the first and second contract anniversaries:")
+print("\\nChurn around the first and second contract anniversaries:")
 print(bm.loc[[10, 11, 12, 13, 14, 22, 23, 24, 25, 26]].round(3).T.to_string())""")
 
 md("""**Reading:** ten variables reach AUC <<k10_auc>> vs <<full_cv_auc>> with all 228 (<<k10_share>> of it) and almost the same top-decile precision (<<k10_top>> vs <<full_top>>); the same <<k10_stable>> variables are chosen in every fold. Five variables are not enough (AUC <<k5_auc>>). Contract-cycle features change AUC by <<cycle_delta>>, i.e. nothing, and there is no second cliff at months 23–25 (<<second_cliff>>): the renewal cliff is a one-time event the model already captures. For the pilot, a 10-variable scorecard is enough.""")

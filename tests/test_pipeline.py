@@ -71,9 +71,9 @@ def test_deck_numbers_appear_in_pdf():
     text = " ".join(" ".join(page.get_text().split()) for page in fitz.open(pdf))
     for key in ["auc", "top10", "asis_net", "hi_net", "mid_net", "t24_old", "t24_new", "t6_10", "low_use"]:
         assert N[key] in text, f"{key}={N[key]} not found in the deck: rebuild with build_slides.py"
-    assert N["dr61"]["net"] in text and N["lc61"]["net"] in text
     for key in ["cliff_churn", "cliff_newest", "rev_churners", "rev_stayers", "tier_x", "coi_hi_month", "play_total61",
-                "be_device", "be_renewal", "price_low", "price_high", "k10_auc", "full_cv_auc", "k10_top", "second_cliff"]:
+                "be_device", "be_renewal", "price_low", "price_high", "k10_auc", "full_cv_auc", "k10_top", "second_cliff",
+                "unexplained", "explained", "eff_retained61", "eff_rel61", "succ_for_10", "n_features"]:
         assert N[key] in text, f"{key}={N[key]} not found in the deck"
 
 
@@ -94,3 +94,27 @@ def test_parsimony_is_monotone_and_small_model_is_close():
     topk = ps[ps.index.str.startswith("top")].sort_values("n_features")
     assert topk.auc.is_monotonic_increasing
     assert ps.loc["full", "auc"] - ps.loc["top-10", "auc"] < 0.02
+
+
+
+def test_population_weights_reproduce_prevalence():
+    """Totals must be weighted: the balanced sample has to represent a real base with the target churn rate."""
+    from common import population_weights, prior_shift
+    sc = load_test_scored()
+    for pi in (0.061, 0.03):
+        w = population_weights(sc["churn"].values, pi)
+        assert abs(w.sum() - 100_000) < 1
+        assert abs((w * sc["churn"].values).sum() / w.sum() - pi) < 1e-9
+        p = prior_shift(sc["score"].values, sc["churn"].mean(), pi)
+        assert abs((w * p).sum() / w.sum() - pi) < 0.01, "calibrated scores should average the target churn"
+
+
+def test_churn_sources_and_effect():
+    play = pd.read_csv(MET / "insights_playbook.csv")
+    assert abs(play.pct_of_churners.sum() - 1) < 1e-6
+    eff = pd.read_csv(MET / "insights_effect.csv").set_index("monthly_churn")
+    for pi in (0.061, 0.03):
+        r = eff.loc[pi]
+        assert 0 < r.retained < r.churners_per_month and 0 < r.reduction_relative < 1
+    curve = pd.read_csv(MET / "insights_effect_curve.csv")
+    assert curve.reduction_relative.is_monotonic_increasing

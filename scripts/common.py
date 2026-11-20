@@ -122,3 +122,23 @@ class SkewWinsorizer(BaseEstimator, TransformerMixin):
         v = X[self.cols_].clip(self.lo_, self.hi_, axis=1)
         X[self.cols_] = np.sign(v) * np.log1p(v.abs())
         return X
+
+
+def prior_shift(score, pi_sample, pi_real):
+    """Probability in a population with churn pi_real, from a score calibrated on the balanced sample (Bayes)."""
+    s = np.clip(score, 1e-6, 1 - 1e-6)
+    odds = s / (1 - s) * (pi_real / (1 - pi_real)) / (pi_sample / (1 - pi_sample))
+    return odds / (1 + odds)
+
+
+def population_weights(y, pi_real, n=100_000):
+    """Weights that turn the balanced sample into a population of n customers with churn pi_real.
+
+    Churners in the sample are over-represented (49.6% vs 2-6%), so every total (contacted, retained, net value)
+    must weight churners by pi_real/pi_sample and stayers by (1-pi_real)/(1-pi_sample). Unweighted sums over the
+    sample overstate the value of targeting by ~35-40%.
+    """
+    y = np.asarray(y)
+    pi_s = y.mean()
+    w = np.where(y == 1, pi_real / pi_s, (1 - pi_real) / (1 - pi_s))
+    return w / w.sum() * n

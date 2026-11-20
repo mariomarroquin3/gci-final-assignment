@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from common import MET, load_test_scored, load_raw
+from common import MET, load_test_scored, load_raw, population_weights
 N, MARGIN, MONTHS = 100_000, 0.40, 12
 SCALE = N / 30_000
 PREVALENCE = {"6.1%": 0.061, "3.0%": 0.030, "2.0%": 0.020}
@@ -41,12 +41,13 @@ for pname, pi in PREVALENCE.items():
     for oname, (c_off, c_con, s) in OFFERS.items():
         V = df["rev"] * MARGIN * MONTHS
         ep = s * p * V - (s * c_off + c_con)
-        sel = ep > 0
-        n_c = int(sel.sum() * SCALE)
-        expected_retained = float((s * p[sel]).sum() * SCALE)
-        # beneficio realizado esperado usando churn real del test reponderado: se usa la prob. ajustada
-        net = float(ep[sel].sum() * SCALE)
-        cost = float((s * c_off + c_con) * sel.sum() * SCALE)
+        sel = (ep > 0).values
+        # la muestra esta balanceada: cada cliente del test pesa segun su clase para representar 100k clientes reales
+        w = population_weights(df["churn"].values, pi, N)
+        n_c = int(w[sel].sum())
+        expected_retained = float((w * s * p.values)[sel].sum())
+        net = float((w * ep.values)[sel].sum())
+        cost = float((s * c_off + c_con) * w[sel].sum())
         rows.append({
             "prevalence": pname, "offer": oname, "contacted": n_c,
             "pct_base": round(100 * n_c / N, 2), "expected_retained": round(expected_retained),
