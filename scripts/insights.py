@@ -6,6 +6,10 @@ Rates are on the balanced sample (49.6% churn); relative differences are the fin
 Money figures use the same assumptions as roi_profit_targeting.py (40% margin, 12 months, offer costs
 and success rates to be validated in the pilot) and a prior shift of the out-of-fold scores to a
 realistic monthly churn.
+
+Caveat: segment definitions (months 11-13, handset > 540d, depth-3 tree on the remainder) are chosen on the same
+100k customers they are reported on, so the "67% explained" and net-impact figures are optimistic. The pilot (or
+defining the segments on one fold and reporting on another) is the clean check.
 """
 import matplotlib
 matplotlib.use("Agg")

@@ -1,6 +1,9 @@
 {
-  "winner": "blend",
-  "test_auc": 0.6997,
+  "winner": "XGBoost",
+  "cv_auc": 0.6957,
+  "test_auc": 0.6989,
+  "blend_test_auc": 0.6997,
+  "note": "Corrected from the logged run in outputs/metrics/optimization.txt: the winner is chosen by CV-AUC (train only), as optimize.py does now; the blend is only a robustness check. Re-run optimize.py to regenerate.",
   "params": {
     "XGBoost": {
       "n_estimators": 684,

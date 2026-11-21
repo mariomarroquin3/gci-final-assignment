@@ -6,4 +6,5 @@ TEST LightGBM tuneado: AUC 0.6988
 TEST CatBoost tuneado: AUC 0.6952
 TEST blend (promedio 3): AUC 0.6997
 
-GANADOR: blend con test AUC 0.6997
+GANADOR (por CV-AUC): XGBoost | CV 0.6957 | test AUC 0.6989
+(blend de 3 modelos, solo chequeo de robustez: test AUC 0.6997; sin estimacion CV, nunca es 'ganador')

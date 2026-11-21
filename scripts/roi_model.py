@@ -1,4 +1,8 @@
 """Modelo de ROI para la propuesta Device Refresh - GCI Final Assignment.
+
+LEGADO / CASO "MUESTRA BALANCEADA": escala una muestra con 49.6% de churn a 100k clientes, asi que sus cifras
+(roi_sweep.csv, roi_summary.txt) NO representan una base real con 2-6% de churn. Se conserva como linea base de
+la auditoria; las cifras para decidir salen de roi_prevalence.py y roi_profit_targeting.py (ponderadas).
 Entrada: data/processed/test_scored.parquet (y_true + score del mejor modelo),
          data/processed/merged_raw.parquet (para eqpdays y rev_Mean de test)
 Salida: outputs/metrics/roi_sweep.csv, outputs/figures/modeling/roi_sweep.png,
@@ -38,8 +42,6 @@ SCALE = 100_000 / 30_000  # test -> base completa
 
 scored = load_test_scored()
 raw = load_raw()
-test_idx = scored.index
-raw_test = raw.loc[raw.index.isin(test_idx)] if len(raw) != len(scored) else raw
 # reconstruir eqpdays/rev_Mean alineados: test_scored conserva el orden de y_te (index original)
 meta = raw.loc[scored.index, ["eqpdays", "rev_Mean"]].reset_index(drop=True)
 scored = scored.reset_index(drop=True)

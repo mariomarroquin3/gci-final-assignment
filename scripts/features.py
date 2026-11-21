@@ -59,6 +59,9 @@ df["rev_momentum"] = df["avg3rev"] / (df["avg6rev"] + 1)
 df["overage_ratio"] = df["ovrmou_Mean"] / (df["mou_Mean"] + 1)
 
 # ---------- 3. Missing policy ----------
+# Nota: medianas, umbral del 5% y get_dummies se calculan sobre los 100k ANTES del split (transformacion no
+# supervisada: no usa `churn`). El efecto es minimo (EXPERIMENTS #9: imputar o no cambia el AUC en 0.0002), pero
+# lo estricto seria ajustarlo dentro de cada fold.
 # divisiones con denominador ~0 generan inf -> tratarlos como missing e imputar
 df = df.replace([np.inf, -np.inf], np.nan)
 num_cols = df.select_dtypes(include=[np.number]).columns.drop(["churn", "Customer_ID"])

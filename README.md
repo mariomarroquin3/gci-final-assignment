@@ -22,6 +22,17 @@ Test set (30%, seed 42); model chosen by 5-fold CV on the training set (XGBoost 
 - **Economics** (`outputs/metrics/insights_effect.csv`, `roi_prevalence.txt`): a fixed top-10% campaign shows **~$258k / 198% ROI on the balanced sample** but loses money at realistic 2–6% churn; targeting by expected profit, with totals weighted to the real base, yields **~$31k net per 30 days per 100k customers** at 6.1% churn. Data quality is audited in `DATA_REPORT.md`; the math is in `docs/matematica/`.
 - Top SHAP drivers: `eqpdays` (handset age), `months` (tenure), `change_mou` (usage decline), `mou_momentum` (engineered).
 
+## Which ROI number to use
+
+Three figures appear in the outputs, each for a different case: **~$258k** (`roi_prevalence.txt`, top-10% on the *balanced sample*, 49.6% churn, not realistic), **$77k** (`roi_summary.txt`, legacy `roi_model.py`, same balanced sample) and **~$31k net per 30 days per 100k at 6.1% churn** (`insights_effect.csv`, weighted to the real base). **Only the last one is the headline.**
+
+## Limitations
+
+- Segment thresholds (renewal window, handset age, tree on the remainder) are chosen on the same customers they are reported on, so segment shares and net impact are optimistic until the pilot confirms them.
+- Value per retained customer = 12 months of 40% margin, with no discounting or later churn; 40% is an EBITDA-type margin, not an incremental contribution margin. The 20% offer success rate is an assumption (the playbook loses money near 10%).
+- Imputation medians and one-hot encoding are computed before the split (unsupervised; effect on AUC ≈ 0.0002).
+- Tests that need `data/processed` are skipped without the data; `tests/test_artifacts.py` checks the versioned outputs.
+
 ## Final deliverables (`submissions/`)
 
 - `MarioMarroquin.pdf` — 15-slide business deck: why customers leave, what to do, how much it changes and how to run it.
