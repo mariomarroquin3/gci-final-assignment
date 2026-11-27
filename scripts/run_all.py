@@ -32,6 +32,7 @@ STEPS = [  # (name, script, opt-in flag or None)
     ("segments", "segment_signals.py", None),
     ("insights", "insights.py", None),
     ("validation", "validation_checks.py", None),
+    ("monitoring", "monitoring.py", None),
     ("figures", "figures_en.py", None),
     ("slides", "build_slides.py", None),
 ]

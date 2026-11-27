@@ -134,8 +134,9 @@ sub = rng.choice(len(p), 4000, replace=False)
 fig, ax = plt.subplots(figsize=(7, 4))
 ax.scatter(pr[sub], sc["rev"].values[sub], s=4, alpha=0.35, color=GREY, label="clientes del test")
 pp = np.linspace(0.005, 0.4, 300)
-for (c_off, c_con, sx), lab, col in [((40, 5, 0.20), "Device Refresh ($40, 20%)", ORANGE), ((15, 3, 0.15), "crédito ($15, 15%)", BLUE)]:
-    ax.plot(pp, (sx * c_off + c_con) / (sx * pp * MARGIN * MONTHS), color=col, lw=2, label=f"umbral {lab}")
+for (c_off, c_con, acc, upl), lab, col in [((40, 5, 0.20, 0.20), "equipo ($40; u=a=20%)", ORANGE),
+                                           ((15, 3, 0.30, 0.15), "crédito ($15; u=15%, a=30%)", BLUE)]:
+    ax.plot(pp, (acc * c_off + c_con) / (upl * pp * MARGIN * MONTHS), color=col, lw=2, label=f"umbral {lab}")
 ax.set_ylim(0, 250); ax.set_xlim(0, 0.35)
 ax.set_xlabel(r"probabilidad real de churn $p_i$ ($\pi$ = 6.1%)"); ax.set_ylabel("factura mensual $r_i$ (USD)")
 ax.set_title("Contactar solo por encima de la curva: $EP_i > 0$"); ax.legend(fontsize=8, loc="upper right")

@@ -195,7 +195,7 @@ rbox(fig, 0.50, 0.80, 0.445, 0.62, "With the retention engine", [
     f"What: XGBoost ranks every customer (ROC-AUC {N['auc']}); contact only when expected profit > 0, "
     "with one offer per mechanism.",
     f"How much: ~{N['eff_retained61']} customers kept a month per 100k (−{N['eff_rel61']} churn, +{N['play_total61']} "
-    f"net / 30 days); −10% needs offers that work {N['succ_for_10']} of the time.",
+    f"net / 30 days); −10% needs offers that keep ~{N['succ_for_10']} of would-be churners.",
     "How: a 90-day randomized pilot with a no-contact control, then a monthly cycle.",
 ], wrap=47, fs=13)
 takeaway(fig, "Approve a 90-day pilot to measure how well each offer works before scaling.")
@@ -358,9 +358,10 @@ pdf.savefig(fig); plt.close(fig)
 # ---------------- Slide 12 — Proposal ----------------
 fig = new_page(pdf, "What to do: one offer per mechanism, sent only when it pays", kicker="Business proposal")
 bullets(fig, [
-    ("Rule: contact a customer only if expected profit > 0 — success rate × churn probability × 12-month margin, "
-     "minus offer and contact cost [2, 3]. Probabilities are re-scaled to 6.1% monthly churn; totals are for 100k customers.", {}),
-], y=0.80, dy=0.085, fs=11.5, wrap=110)
+    ("Rule: contact customer i only if EP = Δp × 12-month margin − (acceptance × offer cost + contact cost) > 0 [2, 3].", {"fw": "bold"}),
+    ("Δp = P(retained | offer) − P(retained | no offer) = uplift × churn probability (uplift 15% credits, 20% handset). "
+     "Acceptance (30% / 20%) is paid for every taker, churner or not. Totals for 100k customers at 6.1% churn.", {}),
+], y=0.81, dy=0.055, fs=11, wrap=118)
 order = ["Renewal window (months 11-13)", "Near-zero usage", "Aged handset (> 540d)", "Usage falling, handset > 300d",
          "Paying overage, handset > 300d", "No clear mechanism"]
 rows = []
@@ -368,12 +369,12 @@ for name in order:
     r = pl[name]
     rows.append((name.replace("months 11-13", "months 11–13"), r['of_churners'], r['adj61'], r['offer'],
                  r['contact61'], r['retained61'], r['net61'] + " (" + r['roi61'] + ")"))
-table(fig, 0.055, 0.69, [(0.055, "Segment"), (0.33, "Churners"), (0.41, "Churn @6.1%"), (0.51, "Offer"),
-                         (0.68, "Contacted"), (0.77, "Kept/month"), (0.86, "Net (ROI)")], rows, fs=10, row_h=0.058)
-fig.text(0.055, 0.25, "\n".join(textwrap.wrap(
+table(fig, 0.055, 0.645, [(0.055, "Segment"), (0.33, "Churners"), (0.41, "Churn @6.1%"), (0.51, "Offer"),
+                         (0.68, "Contacted"), (0.77, "Kept/month"), (0.86, "Net (ROI)")], rows, fs=10, row_h=0.054)
+fig.text(0.055, 0.235, "\n".join(textwrap.wrap(
     f"Total: ~{N['eff_contacted61']} contacts and ~{N['eff_retained61']} customers kept per month per 100k, "
-    f"+{N['play_total61']} net per 30 days at 6.1% churn (+{N['play_total30']} at 3.0%). Offer costs and success rates are "
-    "assumptions the pilot will measure.", 125)), fontsize=11, color=INK, ha="left", va="top", fontweight="bold")
+    f"+{N['play_total61']} net per 30 days at 6.1% churn (+{N['play_total30']} at 3.0%). Uplift and acceptance are "
+    "assumptions: the pilot measures both.", 125)), fontsize=11, color=INK, ha="left", va="top", fontweight="bold")
 takeaway(fig, "Six segments, five offers, one rule: contact only when the expected profit is positive.")
 pdf.savefig(fig); plt.close(fig)
 
@@ -383,48 +384,54 @@ add_image(fig, os.path.join(FIG, "slides", "ins_effect_curve.png"), 0.03, 0.80, 
 x_ = badge(fig, 0.62, 0.81, f"−{N['eff_rel61']} churn today", fs=13)
 badge(fig, x_ + 0.012, 0.81, f"−10% needs {N['succ_for_10']}", fs=13)
 bullets(fig, [
-    (f"With today's assumptions (credits 15%, device offer 20% success) the playbook keeps ~{N['eff_retained61']} customers "
+    (f"With today's assumptions (uplift 15% credits / 20% handset; acceptance 30% / 20%) the playbook keeps ~{N['eff_retained61']} customers "
      f"a month per 100k: churn 6.10% → {N['eff_after61']} (−{N['eff_rel61']}), at {N['eff_cpr61']} per customer kept.", {}),
-    (f"Success rate is the lever: −5% of churn needs ~{N['succ_for_5']} success, −10% needs ~{N['succ_for_10']}.", {}),
+    (f"Uplift is the lever: −5% of churn needs offers that keep ~{N['succ_for_5']} of would-be churners, −10% ~{N['succ_for_10']}.", {}),
     (f"A fixed top-10% campaign with a $40 offer looks like +{N['asis_net']} on the balanced sample but loses "
      f"money at real churn ({N['hi_net']} per 30 days at 6.1%, {N['mid_net']} at 3.0% [6]): targeting by expected profit is what makes it pay.", {}),
 ], x=0.62, y=0.70, dy=0.11, fs=11, wrap=40)
-takeaway(fig, f"Target for the pilot: offers that keep {N['succ_for_10']} of contacted churners would cut churn by 10%.")
+takeaway(fig, f"Target for the pilot: an uplift of ~{N['succ_for_10']} (churn in offer vs control group) would cut churn by 10%.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 14 — How ----------------
-fig = new_page(pdf, "How: a 90-day pilot, then a monthly retention cycle", kicker="Roadmap and quotation")
-steps = [
-    ("Weeks 1–4", "Score the base with the 10-variable scorecard; agree offers, costs and channels; collect exit "
-                  "reasons, porting requests and contract end dates."),
-    ("Weeks 5–12", f"Random split of customers with EP > 0 into offer vs no-contact control (~{N['n4']} per arm "
-                   "detects a 4-point churn cut). Measure churn 31–60 days later."),
-    ("Week 13", "Scale each offer whose group churns less than control with ROI > 0; stop the rest; "
-                "re-estimate the real churn rate."),
-    ("Monthly", "Score → select (EP > 0) → send offer → measure against a small permanent control → retrain quarterly."),
-]
-y = 0.80
-for t, d in steps:
-    fig.text(0.055, y, t, fontsize=12, color=ACCENT, fontweight="bold", ha="left", va="top")
-    for i, ln in enumerate(textwrap.wrap(d, 112)):
-        fig.text(0.16, y - i * 0.028, ln, fontsize=10.5, color=INK, ha="left", va="top")
-    y -= 0.088
+fig = new_page(pdf, "How: a 90-day pilot, a monitored monthly cycle and its price", kicker="Roadmap, MLOps and quotation")
+steps = [("Weeks 1–4", "Scorecard live; offers, costs and channels agreed; exit reasons and porting data collected"),
+         ("Weeks 5–12", f"Offer vs no-contact control (~{N['n4']} per arm); churn measured 31–60 days later"),
+         ("Week 13", "Scale offers with uplift > 0 and ROI > 0; stop the rest; re-estimate real churn"),
+         ("Monthly", "Score → select (EP > 0) → offer → measure vs control → retrain quarterly")]
+for i, (t, d) in enumerate(steps):
+    x0 = 0.055 + i * 0.2245
+    fig.patches.append(FancyBboxPatch((x0, 0.665), 0.212, 0.135, boxstyle="round,pad=0,rounding_size=0.012",
+                                      transform=fig.transFigure, facecolor=PANEL, edgecolor=EDGE, linewidth=1.2))
+    fig.text(x0 + 0.01, 0.785, t, fontsize=11, color=ACCENT, fontweight="bold", ha="left", va="top")
+    for j, ln in enumerate(textwrap.wrap(d, 40)):
+        fig.text(x0 + 0.01, 0.752 - j * 0.026, ln, fontsize=9.5, color=INK, ha="left", va="top")
+import pandas as _pd
+plan = _pd.read_csv(os.path.join(ROOT, "outputs", "metrics", "monitoring_plan.csv"))
+fig.text(0.055, 0.635, "Monitoring (MLOps)", fontsize=11.5, color=ACCENT, fontweight="bold", ha="left", va="top")
+fig.text(0.21, 0.632, f"Drill on the newest cohort: score PSI {N['psi_score']} and {N['psi_major']} variables with major drift, "
+         f"yet AUC held at {N['auc_cohort']}: drift and performance are monitored separately.",
+         fontsize=9, color=GREY, ha="left", va="top", style="italic")
+yy = 0.60
+fig.text(0.205, yy + 0.002, "What is measured (monthly)", fontsize=9, color=GREY, fontweight="bold", ha="left", va="top")
+fig.text(0.585, yy + 0.002, "Alert → action", fontsize=9, color=GREY, fontweight="bold", ha="left", va="top")
+yy -= 0.03
+for _, r in plan.iterrows():
+    fig.text(0.055, yy, r["component"], fontsize=10, color=INK, fontweight="bold", ha="left", va="top")
+    fig.text(0.205, yy, r["slide_measure"], fontsize=10, color=INK, ha="left", va="top")
+    fig.text(0.585, yy, r["slide_rule"], fontsize=10, color=RED, ha="left", va="top")
+    yy -= 0.032
 monthly_fee = 4000
 fee_share = monthly_fee / N['eff_net61_raw']
-rbox(fig, 0.055, 0.43, 0.27, 0.27, "KPIs", [
-    "Churn: offer vs control group (uplift [1])",
-    "Cost per customer kept; ROI per offer",
-    "Share of churn explained",
-], wrap=34, fs=10.5)
-rbox(fig, 0.345, 0.43, 0.29, 0.27, "Quotation · 90-day pilot", [
-    "Scorecard, offer design, A/B set-up, readout and recommendation",
-    "Price: $20,000 one-off",
-], wrap=36, fs=10.5, title_color=ORANGE, edge="#f4b183")
-rbox(fig, 0.655, 0.43, 0.29, 0.27, "Quotation · monthly service", [
-    "Monthly scoring, selection list, control-group measurement, quarterly retraining",
-    f"Price: ${monthly_fee:,}/month (~{fee_share:.0%} of the expected net value at 6.1% churn)",
-], wrap=36, fs=10.5, title_color=ORANGE, edge="#f4b183")
-takeaway(fig, "Approve the 90-day pilot: it turns today's assumptions into measured numbers before scaling.")
+fig.text(0.055, 0.31, "Quotation", fontsize=11.5, color=ORANGE, fontweight="bold", ha="left", va="top")
+rbox(fig, 0.15, 0.32, 0.385, 0.155, None, [
+    "90-day pilot: scorecard, offer design, A/B set-up, readout and recommendation — $20,000 one-off",
+], wrap=55, fs=10, title_color=ORANGE, edge="#f4b183")
+rbox(fig, 0.555, 0.32, 0.39, 0.155, None, [
+    f"Monthly service: scoring, selection list, control-group measurement, monitoring above, quarterly retraining — "
+    f"${monthly_fee:,}/month (~{fee_share:.0%} of the expected net value at 6.1% churn)",
+], wrap=56, fs=10, title_color=ORANGE, edge="#f4b183")
+takeaway(fig, "Approve the 90-day pilot: it measures uplift and acceptance before scaling, with drift alerts from day one.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 15 — References ----------------

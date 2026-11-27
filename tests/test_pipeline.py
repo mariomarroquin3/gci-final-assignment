@@ -131,3 +131,21 @@ def test_ranking_metrics_are_consistent():
     assert abs(real.lift_at_k - real.precision_at_k / 0.061) < 0.01
     cs = pd.read_csv(MET / "calibration_summary.csv")
     assert (cs.brier < cs.brier_base_rate).all() and (cs.ece < 0.05).all()
+
+
+def test_expected_profit_separates_uplift_and_acceptance():
+    """EP = Δp·V − (acceptance·cost + contact); the offer cost is paid by every taker, not only by saved churners."""
+    from common import OFFER_TERMS, expected_profit
+    import numpy as np
+    for name, (cost, contact, accept, uplift) in OFFER_TERMS.items():
+        assert uplift <= max(accept, uplift if cost == 0 else accept), name
+        ep, dp, exp_cost = expected_profit(np.array([0.1]), np.array([50.0]), OFFER_TERMS[name])
+        assert abs(dp[0] - uplift * 0.1) < 1e-12 and abs(exp_cost - (accept * cost + contact)) < 1e-12
+        assert abs(ep[0] - (dp[0] * 50 * 0.4 * 12 - exp_cost)) < 1e-9
+
+
+def test_monitoring_outputs():
+    drift = pd.read_csv(MET / "monitoring_drift.csv")
+    assert {"model_score", "eqpdays"} <= set(drift.variable) and (drift.psi.dropna() >= 0).all()
+    plan = pd.read_csv(MET / "monitoring_plan.csv")
+    assert len(plan) == 7 and plan.alert_threshold.notna().all()

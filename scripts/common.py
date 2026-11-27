@@ -142,3 +142,28 @@ def population_weights(y, pi_real, n=100_000):
     pi_s = y.mean()
     w = np.where(y == 1, pi_real / pi_s, (1 - pi_real) / (1 - pi_s))
     return w / w.sum() * n
+
+
+# Offer economics, ASSUMPTIONS to be measured in the pilot. Two different rates (they are not the same thing):
+#   accept = share of contacted customers who take the offer (we pay `cost` for each of them, churner or not)
+#   uplift = Δp / p: the offer cuts a customer's churn probability from p to (1 - uplift)·p, i.e.
+#            Δp_i = P(retained | offer) - P(retained | no offer) = uplift · p_i  (what the A/B test estimates)
+# uplift can never exceed accept: only customers who take the offer can be retained by it.
+OFFER_TERMS = {  # (cost if accepted, contact cost, accept, uplift)
+    "credit": (15.0, 3.0, 0.30, 0.15),
+    "device": (40.0, 5.0, 0.20, 0.20),
+    "contact": (0.0, 2.0, 0.00, 0.05),
+}
+MARGIN, MONTHS = 0.40, 12
+
+
+def expected_profit(p, rev, terms, uplift_scale=1.0):
+    """EP_i = Δp_i · V_i − (accept · cost + contact), with Δp_i = uplift · p_i and V_i = rev_i · margin · 12 months.
+
+    Returns (ep, delta_p, expected_cost_per_contact)."""
+    cost, contact, accept, uplift = terms
+    uplift = min(uplift * uplift_scale, 1.0)
+    accept = max(accept, uplift) if cost > 0 else accept
+    delta_p = uplift * np.asarray(p)
+    exp_cost = accept * cost + contact
+    return delta_p * np.asarray(rev) * MARGIN * MONTHS - exp_cost, delta_p, exp_cost

@@ -490,10 +490,10 @@ md("""**Reading:** the same fixed top-10% campaign that nets ~<<asis_net>> on th
 md("""### 7.2 Profit-based targeting (Lemmens & Gupta)
 
 Instead of a fixed decile, contact customer *i* only if expected profit is positive:
-`EP_i = success · p_i · V_i − (success · offer_cost + contact_cost)` with `p_i` the prevalence-adjusted churn probability (odds shift, assuming the score is calibrated on the sample, Brier 0.2197) and `V_i = revenue · margin · 12 months`. Totals are **weighted** so the balanced test set represents 100k real customers (churners weigh π/π_s, stayers (1−π)/(1−π_s)). Offer costs and success rates are **assumptions to be measured in the pilot**.""")
+`EP_i = Δp_i · V_i − (acceptance · offer_cost + contact_cost)`, where `Δp_i = P(retained | offer) − P(retained | no offer)` is the **incremental** effect of the offer, assumed equal to `uplift · p_i` (the offer keeps a share *uplift* of the customers who would otherwise leave), and *acceptance* is the share of contacted customers who take the offer — we pay for every taker, churner or not, so acceptance ≥ uplift. `p_i` is the prevalence-adjusted churn probability (odds shift, assuming the score is calibrated on the sample, Brier 0.2197) and `V_i = revenue · margin · 12 months`. Totals are **weighted** so the balanced test set represents 100k real customers (churners weigh π/π_s, stayers (1−π)/(1−π_s)). Uplift (credits 15%, handset 20%) and acceptance (30% / 20%) are **assumptions the randomized pilot measures**: uplift is the churn difference between control and offer groups.""")
 
-code("""OFFERS = {"Device Refresh ($40, 20% success)": (40.0, 5.0, 0.20),
-          "Loyalty credit ($15, 15% success)": (15.0, 3.0, 0.15)}
+code("""OFFERS = {"Device Refresh ($40; uplift 20%, acceptance 20%)": (40.0, 5.0, 0.20, 0.20),   # cost, contact, acceptance, uplift
+          "Loyalty credit ($15; uplift 15%, acceptance 30%)": (15.0, 3.0, 0.30, 0.15)}
 pi_s = scored["churn"].mean()
 odds_s = scored["score"].clip(1e-6, 1 - 1e-6) / (1 - scored["score"].clip(1e-6, 1 - 1e-6))
 V = scored["rev_Mean"].clip(lower=0) * MARGIN * MONTHS_RET
@@ -503,12 +503,13 @@ for pi in [0.061, 0.030]:
     p = odds / (1 + odds)
     y_ = scored["churn"].values
     w = np.where(y_ == 1, pi / pi_s, (1 - pi) / (1 - pi_s)); w = w / w.sum() * N_BASE   # sample -> 100k real customers
-    for name, (c_off, c_con, s) in OFFERS.items():
-        ep = (s * p * V - (s * c_off + c_con)).values
+    for name, (c_off, c_con, acc, upl) in OFFERS.items():
+        dp = (upl * p).values                                 # incremental retention Δp_i
+        ep = dp * V.values - (acc * c_off + c_con)
         sel = ep > 0
-        cost = (s * c_off + c_con) * w[sel].sum()
+        cost = (acc * c_off + c_con) * w[sel].sum()
         res.append({"churn": f"{pi:.1%}", "offer": name, "contacted_%_of_base": round(100 * w[sel].sum() / N_BASE, 1),
-                    "kept_per_month": round((w * s * p.values)[sel].sum()),
+                    "kept_per_month": round((w * dp)[sel].sum()),
                     "net_impact_$_per_30d": round((w * ep)[sel].sum()), "ROI_%": round(100 * (w * ep)[sel].sum() / cost)})
 pd.DataFrame(res)""")
 
@@ -543,15 +544,15 @@ md("""**Reading:** a $15 renewal credit pays for customers paying at least <<be_
 
 md("""### 7.4b How much churn does the playbook remove?
 
-Retained customers per month = Σ (weight × success rate × churn probability) over the contacted customers. The second table varies the (unknown) success rate of the offers.""")
+Retained customers per month = Σ (weight × Δp_i) over the contacted customers, with Δp_i = uplift × p_i. The second table varies the (unknown) uplift of the offers.""")
 
 code("""eff = pd.read_csv(BASE / "outputs/metrics/insights_effect.csv")
 print(eff.round(4).to_string(index=False))
 curve = pd.read_csv(BASE / "outputs/metrics/insights_effect_curve.csv")
-print("\\nEffect at 6.1% churn vs success rate of the credit offers (device offer scales in proportion):")
-print(curve.iloc[::2][["renewal_credit_success", "contacted", "retained", "reduction_relative", "net_per_30d"]].round(3).to_string(index=False))""")
+print("\\nEffect at 6.1% churn vs uplift of the credit offers (device offer scales in proportion):")
+print(curve.iloc[::2][["credit_uplift", "contacted", "retained", "reduction_relative", "net_per_30d"]].round(3).to_string(index=False))""")
 
-md("""**Reading:** with today's assumed success rates the playbook keeps ~<<eff_retained61>> customers a month per 100k, cutting monthly churn by <<eff_rel61>> (to <<eff_after61>>) at <<eff_cpr61>> per customer kept. It pays, but it does not remove much churn: a 10% cut needs offers that keep ~<<succ_for_10>> of contacted churners (5% needs ~<<succ_for_5>>). That success rate is exactly what the randomized pilot has to measure. <<unexplained>> of churners fall in no mechanism (newer handsets, stable usage, often first-year customers); explaining them needs exit reasons, porting requests, contract end dates and payment history.""")
+md("""**Reading:** with today's assumed uplift and acceptance the playbook keeps ~<<eff_retained61>> customers a month per 100k, cutting monthly churn by <<eff_rel61>> (to <<eff_after61>>) at <<eff_cpr61>> per customer kept. It pays, but it does not remove much churn: a 10% cut needs an uplift of ~<<succ_for_10>> (5% needs ~<<succ_for_5>>). That uplift — churn in the control group minus churn in the offer group — is exactly what the randomized pilot measures. <<unexplained>> of churners fall in no mechanism (newer handsets, stable usage, often first-year customers); explaining them needs exit reasons, porting requests, contract end dates and payment history.""")
 
 md("""### 7.5 How few variables does the ranking need? (from `scripts/parsimony_cv.py`)
 

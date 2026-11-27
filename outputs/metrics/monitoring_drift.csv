@@ -1,0 +1,13 @@
+variable,label,psi,ref_value,cur_value,status
+eqpdays,Handset age (days),1.7068800611420858,,,major
+months,Months with the operator,4.695805339491317,,,major
+mou_momentum,Usage trend (last month vs 6-month avg),0.05831275916679029,,,stable
+change_mou,Recent change in minutes used,0.02979257777591961,,,stable
+rev_intensity,Bill relative to plan fee,0.24933376793247702,,,moderate
+totmrc_Mean,Monthly plan fee,0.4285799403544024,,,major
+change_rev,Recent change in bill,0.013962261867015737,,,stable
+hnd_price,Handset price,0.38289359606440376,,,major
+avgqty,Calls per month (lifetime avg),0.030753785868984237,,,stable
+mou_Mean,Minutes used per month,0.047520530486345275,,,stable
+model_score,Model score,0.33186511474940456,,,major
+churn_rate,Observed churn rate,,0.5166,0.44666666666666666,

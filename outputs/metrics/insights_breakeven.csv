@@ -1,21 +1,21 @@
 prevalence,offer,churn_assumed,p,breakeven_monthly_revenue
-0.061,Renewal credit,segment-average churn,0.09,80.7
-0.061,Renewal credit,top-quintile churn,0.147,49.7
+0.061,Renewal credit,segment-average churn,0.09,115.3
+0.061,Renewal credit,top-quintile churn,0.147,71.1
 0.061,Device Refresh,segment-average churn,0.075,181.5
 0.061,Device Refresh,top-quintile churn,0.147,92.4
-0.061,Reactivation credit,segment-average churn,0.096,76.3
-0.061,Reactivation credit,top-quintile churn,0.147,49.7
-0.061,Plan right-sizing,segment-average churn,0.071,102.1
-0.061,Plan right-sizing,top-quintile churn,0.147,49.7
-0.061,Loyalty credit (EP>0 only),segment-average churn,0.04,184.0
-0.061,Loyalty credit (EP>0 only),top-quintile churn,0.147,49.7
-0.03,Renewal credit,segment-average churn,0.045,162.0
-0.03,Renewal credit,top-quintile churn,0.075,96.6
+0.061,Reactivation credit,segment-average churn,0.096,109.0
+0.061,Reactivation credit,top-quintile churn,0.147,71.1
+0.061,Plan right-sizing,segment-average churn,0.071,145.9
+0.061,Plan right-sizing,top-quintile churn,0.147,71.1
+0.061,Loyalty credit (EP>0 only),segment-average churn,0.04,262.8
+0.061,Loyalty credit (EP>0 only),top-quintile churn,0.147,71.1
+0.03,Renewal credit,segment-average churn,0.045,231.4
+0.03,Renewal credit,top-quintile churn,0.075,138.0
 0.03,Device Refresh,segment-average churn,0.037,366.8
 0.03,Device Refresh,top-quintile churn,0.075,179.4
-0.03,Reactivation credit,segment-average churn,0.048,152.2
-0.03,Reactivation credit,top-quintile churn,0.075,96.6
-0.03,Plan right-sizing,segment-average churn,0.035,206.5
-0.03,Plan right-sizing,top-quintile churn,0.075,96.6
-0.03,Loyalty credit (EP>0 only),segment-average churn,0.019,378.6
-0.03,Loyalty credit (EP>0 only),top-quintile churn,0.075,96.6
+0.03,Reactivation credit,segment-average churn,0.048,217.5
+0.03,Reactivation credit,top-quintile churn,0.075,138.0
+0.03,Plan right-sizing,segment-average churn,0.035,295.0
+0.03,Plan right-sizing,top-quintile churn,0.075,138.0
+0.03,Loyalty credit (EP>0 only),segment-average churn,0.019,540.9
+0.03,Loyalty credit (EP>0 only),top-quintile churn,0.075,138.0

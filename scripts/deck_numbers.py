@@ -19,6 +19,8 @@ def usd(v, k=True):
     """-17540 -> '−$18k'; 249800 -> '$250k'."""
     sign = "−" if v < 0 else ""
     v = abs(v)
+    if k and v < 1000:
+        return f"{sign}${v / 1000:.1f}k"
     return f"{sign}${v / 1000:,.0f}k" if k else f"{sign}${v:,.0f}"
 
 
@@ -186,9 +188,12 @@ def _insights():
     I["prec10_r"], I["rec10_r"], I["lift10_r"] = pct(r10.precision_at_k), pct(r10.recall_at_k), f"{r10.lift_at_k:.1f}×"
     curve = pd.read_csv(MET / "insights_effect_curve.csv")
     hit = curve[curve.reduction_relative >= 0.10]
-    I["succ_for_10"] = pct(hit.renewal_credit_success.iloc[0]) if len(hit) else "n/a"
+    I["succ_for_10"] = pct(hit.credit_uplift.iloc[0]) if len(hit) else "n/a"
     hit5 = curve[curve.reduction_relative >= 0.05]
-    I["succ_for_5"] = pct(hit5.renewal_credit_success.iloc[0]) if len(hit5) else "n/a"
+    I["succ_for_5"] = pct(hit5.credit_uplift.iloc[0]) if len(hit5) else "n/a"
+    dr = pd.read_csv(MET / "monitoring_drift.csv").set_index("variable")
+    I["psi_score"] = f"{dr.loc['model_score', 'psi']:.2f}"
+    I["psi_major"] = str(int((dr.status == "major").sum()))
     be = pd.read_csv(MET / "insights_breakeven.csv")
     def be_rev(offer, churn, prev=0.061):
         return f"${be[(be.offer == offer) & (be.churn_assumed == churn) & (be.prevalence == prev)].breakeven_monthly_revenue.iloc[0]:.0f}"

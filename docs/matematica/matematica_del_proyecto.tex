@@ -252,26 +252,33 @@ el promedio''. Al bajar el promedio de 50\% a 6\%, ese mismo cliente pasa a $\ap
 %=====================================================================
 \section{Decidir a quién contactar: beneficio esperado}
 
-Sea $s$ la probabilidad de que la oferta retenga a un cliente que iba a irse, $c$ el costo de la oferta si se acepta,
-$k$ el costo de contactar, $m=40\%$ el margen y $T=12$ meses el horizonte. Para un cliente con probabilidad real $p_i$
-y factura mensual $r_i$, su valor si se queda es $V_i=r_i\,m\,T$ y
+Lo que importa no es si el cliente acepta la oferta, sino cuánto \emph{cambia} su probabilidad de quedarse por recibirla:
 \[
-EP_i \;=\; \underbrace{s\,p_i\,V_i}_{\text{valor salvado esperado}}\;-\;\underbrace{(s\,c+k)}_{\text{costo esperado}} .
+\Delta p_i=P(\text{se queda}\mid\text{oferta})-P(\text{se queda}\mid\text{sin oferta}).
 \]
+Suponemos que la oferta retiene una fracción $u$ (el \emph{uplift}) de quienes se irían: $\Delta p_i=u\,p_i$. Aparte, una
+fracción $a$ de los contactados acepta la oferta y la pagamos (costo $c$) aunque se hubiera quedado de todas formas; por
+eso $a\ge u$. Con $k$ el costo de contactar, $m=40\%$ el margen, $T=12$ meses y $V_i=r_i\,m\,T$:
+\[
+EP_i \;=\; \underbrace{\Delta p_i\,V_i}_{\text{valor incremental}}\;-\;\underbrace{(a\,c+k)}_{\text{costo esperado}},
+\qquad \Delta p_i=u\,p_i .
+\]
+Supuestos: créditos $u=15\%$, $a=30\%$; oferta de equipo $u=a=20\%$. Ambos los mide el piloto aleatorizado: $u$ es la
+diferencia de churn entre el grupo de control y el grupo con oferta.
 \textbf{Regla:} contactar si y solo si $EP_i>0$. Esto maximiza $\sum_i EP_i\,\mathbf{1}[\text{contactar } i]$,
 porque cada término es independiente: incluir a alguien con $EP_i>0$ siempre suma.
 
 \begin{teorema}[Umbral de equilibrio]
-$EP_i>0 \iff p_i\,r_i>\dfrac{s\,c+k}{s\,m\,T}$. Para una probabilidad fija, el cliente debe pagar al menos
-$r^\star(p)=\dfrac{s\,c+k}{s\,p\,m\,T}$; la frontera es una hipérbola en el plano $(p,r)$.
+$EP_i>0 \iff p_i\,r_i>\dfrac{a\,c+k}{u\,m\,T}$. Para una probabilidad fija, el cliente debe pagar al menos
+$r^\star(p)=\dfrac{a\,c+k}{u\,p\,m\,T}$; la frontera es una hipérbola en el plano $(p,r)$.
 \end{teorema}
 
 \fig[0.85]{ep_frontier}
 
 \begin{dato}
-Con 6.1\% de churn: una oferta de equipo de \$40 (20\% de éxito, \$5 de contacto) necesita que el cliente pague
+Con 6.1\% de churn: una oferta de equipo de \$40 ($u=a=20\%$, \$5 de contacto) necesita que el cliente pague
 \$182/mes con riesgo promedio de su segmento, o \$92/mes si está en el quintil de mayor riesgo. Un crédito de \$15
-basta desde \$81 (o \$50). Casi ningún cliente queda por encima de la curva naranja: el subsidio de equipo es una
+($u=15\%$, $a=30\%$) necesita \$115 (o \$71). Casi ningún cliente queda por encima de la curva naranja: el subsidio de equipo es una
 herramienta para clientes de alto valor, no una campaña masiva.
 \end{dato}
 
