@@ -4,6 +4,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.image as mpimg
+from matplotlib.patches import FancyBboxPatch, FancyArrow
 from matplotlib.backends.backend_pdf import PdfPages
 import textwrap, os
 import sys
@@ -26,7 +27,15 @@ RED    = "#c0392b"
 GREEN  = "#15803d"
 GREY   = "#5b6472"
 BG     = "#ffffff"
-PANEL  = "#f2f5f9"
+PANEL  = "#f5f8fc"
+EDGE   = "#9ec5fe"
+ORANGE = "#ed7d31"
+MUTED  = "#b4bcc8"
+
+# Section tracker (the GCI reference decks repeat a table of contents with the current section highlighted)
+SECTIONS = ["Context", "Diagnosis", "Model", "Proposal"]
+SECTION_OF = {3: "Context", 4: "Context", 5: "Diagnosis", 6: "Diagnosis", 7: "Diagnosis", 8: "Diagnosis",
+              9: "Diagnosis", 10: "Model", 11: "Model", 12: "Proposal", 13: "Proposal", 14: "Proposal"}
 
 W, H = 13.333, 7.5
 PAGE = [0]
@@ -46,7 +55,47 @@ def new_page(pdf, title, kicker=None):
     fig.text(0.055, 0.032, "GCI Final Assignment  ·  PoC churn — Company A  ·  MarioMarroquin",
              fontsize=8.5, color=GREY, ha="left", va="center")
     fig.text(0.945, 0.032, f"{PAGE[0]} / 15", fontsize=8.5, color=GREY, ha="right", va="center")
+    current = SECTION_OF.get(PAGE[0])
+    if current or PAGE[0] == 2:
+        x = 0.945
+        for i, name in enumerate(reversed(SECTIONS)):
+            on = name == current
+            t = fig.text(x, 0.925, f"{len(SECTIONS) - i}. {name}", fontsize=9.5, ha="right", va="center",
+                         color=ACCENT if on else MUTED, fontweight="bold" if on else "normal")
+            x -= 0.012 + 0.0068 * len(f"{len(SECTIONS) - i}. {name}")
     return fig
+
+
+def rbox(fig, x, y, w, h, title=None, items=(), title_color=ACCENT, fs=11.5, wrap=60, mark="✓", face=PANEL, edge=EDGE):
+    """Rounded box with an optional title and check-marked lines (style of the GCI reference decks)."""
+    fig.patches.append(FancyBboxPatch((x, y - h), w, h, boxstyle="round,pad=0,rounding_size=0.015",
+                                      transform=fig.transFigure, facecolor=face, edgecolor=edge, linewidth=1.6))
+    yy = y - 0.03
+    if title:
+        fig.text(x + 0.018, yy, title, fontsize=13, color=title_color, fontweight="bold", ha="left", va="top")
+        yy -= 0.058
+    for it in items:
+        lines = textwrap.wrap(it, wrap)
+        fig.text(x + 0.018, yy, mark, fontsize=fs, color=title_color, ha="left", va="top", fontweight="bold")
+        for i, ln in enumerate(lines):
+            fig.text(x + 0.040, yy - i * (fs / 400.0), ln, fontsize=fs, color=INK, ha="left", va="top")
+        yy -= (len(lines)) * (fs / 400.0) + 0.022
+    return yy
+
+
+def badge(fig, x, y, text, fs=17, w=None, color=ORANGE):
+    """Orange call-out for a key number."""
+    w = w or 0.0092 * len(text) * fs / 15 + 0.028
+    fig.patches.append(FancyBboxPatch((x, y - 0.062), w, 0.062, boxstyle="round,pad=0,rounding_size=0.012",
+                                      transform=fig.transFigure, facecolor=color, edgecolor="none"))
+    fig.text(x + w / 2, y - 0.031, text, fontsize=fs, color="white", fontweight="bold", ha="center", va="center")
+    return x + w
+
+
+def arrow(fig, x, y, dx=0.04):
+    fig.patches.append(FancyArrow(x, y, dx, 0, width=0.03, head_width=0.07, head_length=0.02,
+                                  length_includes_head=True, transform=fig.transFigure,
+                                  facecolor="#dbe7fb", edgecolor=EDGE, linewidth=1.2))
 
 def bullets(fig, items, x=0.055, y=0.80, dy=0.075, fs=13, wrap=95, color=INK, marker_color=ACCENT):
     yy = y
@@ -65,8 +114,8 @@ def bullets(fig, items, x=0.055, y=0.80, dy=0.075, fs=13, wrap=95, color=INK, ma
     return yy
 
 def panel(fig, x, y, w, h, title, body, tcolor=ACCENT, fs_title=12.5, fs_body=11.5, wrap=46):
-    fig.patches.append(plt.Rectangle((x, y - h), w, h, transform=fig.transFigure,
-                                     facecolor=PANEL, edgecolor="#d7dee8", linewidth=1))
+    fig.patches.append(FancyBboxPatch((x, y - h), w, h, boxstyle="round,pad=0,rounding_size=0.015",
+                                      transform=fig.transFigure, facecolor=PANEL, edgecolor=EDGE, linewidth=1.4))
     fig.text(x + 0.012, y - 0.022, title, fontsize=fs_title, color=tcolor,
              fontweight="bold", ha="left", va="top")
     yy = y - 0.058
@@ -113,37 +162,43 @@ pdf = PdfPages(OUT)
 PAGE[0] += 1
 fig = plt.figure(figsize=(W, H), dpi=150)
 fig.patch.set_facecolor(INK)
-fig.patches.append(plt.Rectangle((0, 0.60), 1, 0.012, transform=fig.transFigure,
-                                 facecolor=ACCENT, edgecolor="none"))
-fig.text(0.06, 0.80, "GCI Final Assignment", fontsize=15, color="#8fb3f5",
-         fontweight="bold", ha="left", va="center")
-fig.text(0.06, 0.70, "Customer Churn in Telecom:\nfrom Prediction to Profit",
+fig.text(0.06, 0.84, "GCI World 2026 · Final Assignment", fontsize=14, color="#8fb3f5", fontweight="bold", ha="left", va="center")
+fig.text(0.06, 0.72, "Customer Churn in Telecom:" + "\n" + "from Prediction to Profit",
          fontsize=31, color="white", fontweight="bold", ha="left", va="center")
-fig.text(0.06, 0.52,
-         "Proof of Concept for Company A — where churn comes from, what it costs,\n"
-         "and a segment playbook built on 100,000 customer records and an XGBoost ranking model.",
-         fontsize=13.5, color="#c7d2e3", ha="left", va="top")
-fig.text(0.06, 0.16, "MarioMarroquin", fontsize=15, color="white", fontweight="bold", ha="left")
-fig.text(0.06, 0.115, "GCI World 2026 — Final Assignment  ·  Matsuo-Iwasawa Lab, The University of Tokyo  ·  November 2026",
-         fontsize=10.5, color="#8fb3f5", ha="left")
+fig.text(0.06, 0.575, "Proof of Concept for Company A: why customers leave, what it costs," + "\n" +
+         "and a retention playbook built on 100,000 customer records.", fontsize=13.5, color="#c7d2e3", ha="left", va="top")
+fig.patches.append(FancyBboxPatch((0.06, 0.18), 0.50, 0.25, boxstyle="round,pad=0,rounding_size=0.015",
+                                  transform=fig.transFigure, facecolor="#22304f", edgecolor="#3b4f7a", linewidth=1.2))
+fig.text(0.08, 0.395, "Table of contents", fontsize=14, color="white", fontweight="bold", ha="left", va="center")
+for i, (name, desc) in enumerate([("Context", "why retention, data and approach"),
+                                  ("Diagnosis", "where churn comes from"),
+                                  ("Model", "how risk is ranked"),
+                                  ("Proposal", "what to do, how much, how")]):
+    fig.text(0.085, 0.345 - i * 0.04, f"{i + 1}.  {name}", fontsize=12.5, color="white", fontweight="bold", ha="left", va="center")
+    fig.text(0.22, 0.345 - i * 0.04, desc, fontsize=11.5, color="#c7d2e3", ha="left", va="center")
+fig.text(0.64, 0.24, "MarioMarroquin", fontsize=15, color="white", fontweight="bold", ha="left")
+fig.text(0.64, 0.20, "Matsuo-Iwasawa Lab, The University of Tokyo", fontsize=10.5, color="#8fb3f5", ha="left")
+fig.text(0.64, 0.17, "November 2026", fontsize=10.5, color="#8fb3f5", ha="left")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 2 — Executive summary ----------------
-fig = new_page(pdf, "Executive summary", kicker="Overview")
-bullets(fig, [
-    ("The problem — Company A has no early-warning system for churn. The sample is balanced (49.6% churners), "
-     "so every money figure is re-scaled to realistic churn (2–6% per month [6]).", {}),
-    (f"Why customers leave — five mechanisms explain {N['explained']} of churners: the first renewal at months 11–13 "
-     f"({N['cliff_churn']} churn), aged handsets, usage that falls or collapses, and overage on mid-age handsets. "
-     f"Network quality and care calls do not separate churn; {N['unexplained']} of churners show no warning signal.", {}),
-    (f"What to do — score every customer (XGBoost, ROC-AUC {N['auc']}, top decile ~{N['top10']} real churners), "
-     "contact only when expected profit is positive, and match the offer to the mechanism.", {}),
-    (f"How much — with today's assumed offer success (15–20%) the playbook keeps ~{N['eff_retained61']} customers a month "
-     f"per 100k (−{N['eff_rel61']} of churn, +{N['play_total61']} net per 30 days at 6.1% churn). Cutting churn by 10% "
-     f"needs offers that work {N['succ_for_10']} of the time: that is the target the pilot must test.", {}),
-    ("How — a 90-day randomized pilot with a no-contact control group, monthly scoring, clear scale/stop rules, "
-     "and exit-reason data to explain the remaining churn.", {}),
-], y=0.80, dy=0.105, fs=11.5, wrap=108)
+fig = new_page(pdf, "Executive summary: from guessing to a measured retention engine", kicker="Overview")
+rbox(fig, 0.055, 0.80, 0.38, 0.62, "Today", [
+    "No early-warning system: churn is noticed once customers have left.",
+    f"At 6.1% monthly churn, {N['coi_hi_cust']} customers and {N['coi_hi_month']} of monthly revenue leave per 100k.",
+    f"The obvious levers do not separate churn: network quality, overage and care calls all sit at {N['flat_range']}.",
+    "A blanket top-10% handset campaign looks profitable on the balanced sample but loses money at real churn.",
+], title_color=GREY, wrap=40, mark="•", face="#f7f7f9", edge="#c9ced8", fs=13)
+arrow(fig, 0.447, 0.49)
+rbox(fig, 0.50, 0.80, 0.445, 0.62, "With the retention engine", [
+    f"Why: five mechanisms explain {N['explained']} of churners (first renewal at months 11–13: {N['cliff_churn']} churn).",
+    f"What: XGBoost ranks every customer (ROC-AUC {N['auc']}); contact only when expected profit > 0, "
+    "with one offer per mechanism.",
+    f"How much: ~{N['eff_retained61']} customers kept a month per 100k (−{N['eff_rel61']} churn, +{N['play_total61']} "
+    f"net / 30 days); −10% needs offers that work {N['succ_for_10']} of the time.",
+    "How: a 90-day randomized pilot with a no-contact control, then a monthly cycle.",
+], wrap=47, fs=13)
+takeaway(fig, "Approve a 90-day pilot to measure how well each offer works before scaling.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 3 — Business context ----------------
@@ -192,6 +247,8 @@ pdf.savefig(fig); plt.close(fig)
 # ---------------- Slide 5 — Where churn comes from ----------------
 fig = new_page(pdf, f"Where churn comes from: five mechanisms explain {N['explained']} of churners", kicker="Diagnosis")
 add_image(fig, os.path.join(FIG, "slides", "ins_churn_sources.png"), 0.03, 0.80, 0.56, 0.60)
+x_ = badge(fig, 0.62, 0.81, f"{N['explained']} explained", fs=15)
+badge(fig, x_ + 0.012, 0.81, f"{N['unexplained']} unexplained", fs=15, color=GREY)
 pl = N['play']
 bullets(fig, [
     (f"Renewal window {pl['Renewal window (months 11-13)']['of_churners']} and aged handsets "
@@ -201,7 +258,7 @@ bullets(fig, [
      f"({pl['Paying overage, handset > 300d']['of_churners']}).", {}),
     (f"{N['unexplained']} of churners show no warning in usage or billing: newer handsets, stable usage, many in their "
      "first year. To explain them, request exit reasons, porting requests, contract end dates and payment history.", {}),
-], x=0.62, y=0.78, dy=0.13, fs=11, wrap=40)
+], x=0.62, y=0.70, dy=0.11, fs=11, wrap=40)
 takeaway(fig, "Two thirds of churn has a nameable, targetable cause; the last third needs data Company A already collects.")
 pdf.savefig(fig); plt.close(fig)
 
@@ -320,37 +377,50 @@ pdf.savefig(fig); plt.close(fig)
 # ---------------- Slide 13 — How much ----------------
 fig = new_page(pdf, "How much: the playbook pays, but cutting churn needs offers that work", kicker="Expected impact")
 add_image(fig, os.path.join(FIG, "slides", "ins_effect_curve.png"), 0.03, 0.80, 0.56, 0.50)
+x_ = badge(fig, 0.62, 0.81, f"−{N['eff_rel61']} churn today", fs=13)
+badge(fig, x_ + 0.012, 0.81, f"−10% needs {N['succ_for_10']}", fs=13)
 bullets(fig, [
     (f"With today's assumptions (credits 15%, device offer 20% success) the playbook keeps ~{N['eff_retained61']} customers "
      f"a month per 100k: churn 6.10% → {N['eff_after61']} (−{N['eff_rel61']}), at {N['eff_cpr61']} per customer kept.", {}),
     (f"Success rate is the lever: −5% of churn needs ~{N['succ_for_5']} success, −10% needs ~{N['succ_for_10']}.", {}),
     (f"A fixed top-10% campaign with a $40 offer looks like +{N['asis_net']} on the balanced sample but loses "
      f"money at real churn ({N['hi_net']} per 30 days at 6.1%, {N['mid_net']} at 3.0% [6]): targeting by expected profit is what makes it pay.", {}),
-], x=0.62, y=0.78, dy=0.135, fs=11, wrap=40)
+], x=0.62, y=0.70, dy=0.11, fs=11, wrap=40)
 takeaway(fig, f"Target for the pilot: offers that keep {N['succ_for_10']} of contacted churners would cut churn by 10%.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 14 — How ----------------
-fig = new_page(pdf, "How: a 90-day randomized pilot, then a monthly retention cycle", kicker="Roadmap")
+fig = new_page(pdf, "How: a 90-day pilot, then a monthly retention cycle", kicker="Roadmap and quotation")
 steps = [
-    ("Weeks 1–4", "Score the base with the 10-variable scorecard; agree offers, costs and channels; collect exit reasons, "
-                  "porting requests and contract end dates."),
-    ("Weeks 5–12", f"Random split of customers with EP > 0 into offer vs no-contact control (~{N['n4']} per arm detects a "
-                   f"4-point churn cut; ~{N['n2']} for 2 points). Measure churn 31–60 days later."),
-    ("Week 13", "Decide per offer: scale if churn in the offer group is lower than control with ROI > 0; stop otherwise. "
-                "Re-estimate the real churn rate and re-run the economics."),
-    ("Monthly", "Score → select (EP > 0) → send offer → measure against a small permanent control → retrain each quarter."),
+    ("Weeks 1–4", "Score the base with the 10-variable scorecard; agree offers, costs and channels; collect exit "
+                  "reasons, porting requests and contract end dates."),
+    ("Weeks 5–12", f"Random split of customers with EP > 0 into offer vs no-contact control (~{N['n4']} per arm "
+                   "detects a 4-point churn cut). Measure churn 31–60 days later."),
+    ("Week 13", "Scale each offer whose group churns less than control with ROI > 0; stop the rest; "
+                "re-estimate the real churn rate."),
+    ("Monthly", "Score → select (EP > 0) → send offer → measure against a small permanent control → retrain quarterly."),
 ]
-y = 0.79
+y = 0.80
 for t, d in steps:
-    fig.text(0.055, y, t, fontsize=12.5, color=ACCENT, fontweight="bold", ha="left", va="top")
-    for i, ln in enumerate(textwrap.wrap(d, 100)):
-        fig.text(0.18, y - i * 0.030, ln, fontsize=11, color=INK, ha="left", va="top")
-    y -= 0.115
-panel(fig, 0.055, 0.32, 0.89, 0.15, "KPIs and known limits",
-      "KPIs: churn in offer vs control group (uplift, not response [1]), cost per customer kept, ROI per offer, "
-      f"share of churn explained. Limits: real churn rate unknown; ~0.70 AUC ranks but does not label; the model "
-      f"misses {N['missed_share']} of churners; offer costs and success rates are assumptions.", RED, wrap=120)
+    fig.text(0.055, y, t, fontsize=12, color=ACCENT, fontweight="bold", ha="left", va="top")
+    for i, ln in enumerate(textwrap.wrap(d, 112)):
+        fig.text(0.16, y - i * 0.028, ln, fontsize=10.5, color=INK, ha="left", va="top")
+    y -= 0.088
+monthly_fee = 4000
+fee_share = monthly_fee / N['eff_net61_raw']
+rbox(fig, 0.055, 0.43, 0.27, 0.27, "KPIs", [
+    "Churn: offer vs control group (uplift [1])",
+    "Cost per customer kept; ROI per offer",
+    "Share of churn explained",
+], wrap=34, fs=10.5)
+rbox(fig, 0.345, 0.43, 0.29, 0.27, "Quotation · 90-day pilot", [
+    "Scorecard, offer design, A/B set-up, readout and recommendation",
+    "Price: $20,000 one-off",
+], wrap=36, fs=10.5, title_color=ORANGE, edge="#f4b183")
+rbox(fig, 0.655, 0.43, 0.29, 0.27, "Quotation · monthly service", [
+    "Monthly scoring, selection list, control-group measurement, quarterly retraining",
+    f"Price: ${monthly_fee:,}/month (~{fee_share:.0%} of the expected net value at 6.1% churn)",
+], wrap=36, fs=10.5, title_color=ORANGE, edge="#f4b183")
 takeaway(fig, "Approve the 90-day pilot: it turns today's assumptions into measured numbers before scaling.")
 pdf.savefig(fig); plt.close(fig)
 

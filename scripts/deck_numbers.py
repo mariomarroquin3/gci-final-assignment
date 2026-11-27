@@ -170,6 +170,7 @@ def _insights():
     I["eff_rel61"], I["eff_rel30"] = pct(e61.reduction_relative, 1), pct(e30.reduction_relative, 1)
     I["eff_after61"] = pct(e61.churn_after, 2)
     I["eff_cpr61"] = f"${e61.cost_per_retained:,.0f}"
+    I["eff_net61_raw"] = float(e61.net_per_30d)
     curve = pd.read_csv(MET / "insights_effect_curve.csv")
     hit = curve[curve.reduction_relative >= 0.10]
     I["succ_for_10"] = pct(hit.renewal_credit_success.iloc[0]) if len(hit) else "n/a"
