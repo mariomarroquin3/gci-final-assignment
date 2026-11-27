@@ -31,6 +31,7 @@ STEPS = [  # (name, script, opt-in flag or None)
     ("parsimony", "parsimony_cv.py", "--with-parsimony"),
     ("segments", "segment_signals.py", None),
     ("insights", "insights.py", None),
+    ("validation", "validation_checks.py", None),
     ("figures", "figures_en.py", None),
     ("slides", "build_slides.py", None),
 ]

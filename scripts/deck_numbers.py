@@ -171,6 +171,19 @@ def _insights():
     I["eff_after61"] = pct(e61.churn_after, 2)
     I["eff_cpr61"] = f"${e61.cost_per_retained:,.0f}"
     I["eff_net61_raw"] = float(e61.net_per_30d)
+    vc = pd.read_csv(MET / "validation_cohort.csv").set_index("split")
+    I["auc_cohort"] = f"{vc.loc['oldest 70% of IDs -> newest 30%', 'auc']:.3f}"
+    I["cohort_months"] = f"{vc.loc['oldest 70% of IDs -> newest 30%', 'median_months_test']:.0f}"
+    I["random_months"] = f"{vc.loc['random stratified 70/30 (test set)', 'median_months_test']:.0f}"
+    cs = pd.read_csv(MET / "calibration_summary.csv").set_index("split")
+    I["brier"] = f"{cs.loc['random test', 'brier']:.3f}"
+    I["ece"], I["ece_new"] = pct(cs.loc["random test", "ece"], 1), pct(cs.loc["newest cohort", "ece"], 1)
+    rk = pd.read_csv(MET / "ranking_at_k.csv")
+    def at(base, k=0.10):
+        return rk[(rk.base.str.startswith(base)) & (rk.k == k)].iloc[0]
+    s10, r10 = at("balanced"), at("real base")
+    I["prec10_s"], I["rec10_s"], I["lift10_s"] = pct(s10.precision_at_k), pct(s10.recall_at_k), f"{s10.lift_at_k:.1f}×"
+    I["prec10_r"], I["rec10_r"], I["lift10_r"] = pct(r10.precision_at_k), pct(r10.recall_at_k), f"{r10.lift_at_k:.1f}×"
     curve = pd.read_csv(MET / "insights_effect_curve.csv")
     hit = curve[curve.reduction_relative >= 0.10]
     I["succ_for_10"] = pct(hit.renewal_credit_success.iloc[0]) if len(hit) else "n/a"

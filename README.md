@@ -18,7 +18,7 @@ Final capstone project for **GCI (Global Consumer Intelligence) World 2026**, Da
 
 Test set (30%, seed 42); model chosen by 5-fold CV on the training set (XGBoost 0.696). Source: `outputs/metrics/model_comparison.csv`.
 
-- The target is near 50/50 and per-customer signal is weak → the model is used as a **ranking tool**: the top risk decile contains **~80% real churners** (95% CI 78.3–81.4%).
+- The target is near 50/50 and per-customer signal is weak → the model is used as a **ranking tool**: in the top 10%, precision is ~80% on the balanced sample (recall 16%, lift 1.6×) and 17% in a real base with 6.1% churn (recall 27%, lift 2.7×). Out-of-cohort test (oldest 70% of customer IDs → newest 30%): AUC 0.720. Calibration: Brier 0.220, calibration error 1.1%.
 - **Economics** (`outputs/metrics/insights_effect.csv`, `roi_prevalence.txt`): a fixed top-10% campaign shows **~$258k / 198% ROI on the balanced sample** but loses money at realistic 2–6% churn; targeting by expected profit, with totals weighted to the real base, yields **~$31k net per 30 days per 100k customers** at 6.1% churn. Data quality is audited in `DATA_REPORT.md`; the math is in `docs/matematica/`.
 - Top SHAP drivers: `eqpdays` (handset age), `months` (tenure), `change_mou` (usage decline), `mou_momentum` (engineered).
 

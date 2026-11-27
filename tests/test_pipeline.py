@@ -118,3 +118,16 @@ def test_churn_sources_and_effect():
         assert 0 < r.retained < r.churners_per_month and 0 < r.reduction_relative < 1
     curve = pd.read_csv(MET / "insights_effect_curve.csv")
     assert curve.reduction_relative.is_monotonic_increasing
+
+
+def test_ranking_metrics_are_consistent():
+    """precision, recall and lift at k are different quantities; check their definitions hold."""
+    rk = pd.read_csv(MET / "ranking_at_k.csv")
+    for base, g in rk.groupby("base"):
+        g = g.sort_values("k")
+        assert g.recall_at_k.is_monotonic_increasing, base
+        assert (g.precision_at_k.between(0, 1)).all() and (g.lift_at_k > 1).all(), base
+    real = rk[rk.base.str.startswith("real base") & (rk.k == 0.10)].iloc[0]
+    assert abs(real.lift_at_k - real.precision_at_k / 0.061) < 0.01
+    cs = pd.read_csv(MET / "calibration_summary.csv")
+    assert (cs.brier < cs.brier_base_rate).all() and (cs.ece < 0.05).all()

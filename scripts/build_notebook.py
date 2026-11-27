@@ -317,7 +317,8 @@ axes[1].set_xlabel("Deciles contacted (highest risk first)"); axes[1].set_ylabel
 axes[1].set_title("Cumulative gain"); axes[1].legend()
 plt.tight_layout(); plt.show()
 print(dec.round(3))
-print(f"\\nTop decile real churn: {dec['churn_rate'].iloc[0]:.1%} | top 30% captures {dec['cum_capture'].iloc[2]:.0%} of all churners")""")
+print(f"\\nprecision@10% (share of contacted who churn): {dec['churn_rate'].iloc[0]:.1%} | "
+      f"recall@30% (share of all churners reached): {dec['cum_capture'].iloc[2]:.0%}  [balanced sample]")""")
 
 code("""# Robustness checks: calibration, ablation, fairness, error profile
 from sklearn.calibration import calibration_curve
@@ -385,6 +386,17 @@ ax.set_xlabel("mean |SHAP| (impact on churn score)")
 ax.set_title("Top 20 churn drivers — levers vs. descriptors")
 plt.tight_layout(); plt.show()
 top20""")
+
+md("""### 6.1 Validation for use: newer customers, calibration and ranking metrics (from `scripts/validation_checks.py`)
+
+1. **Out-of-cohort test.** The data are one snapshot with no dates, so a true time split is impossible. `Customer_ID` follows the acquisition order, so the closest proxy is to train on the oldest 70% of IDs and test on the newest 30%, a later cohort than any the model saw.
+2. **Calibration.** Reliability by decile, Brier score and expected calibration error (ECE): the expected-profit rule uses the probabilities themselves, not only their order.
+3. **Ranking metrics at k.** precision@k = share of contacted customers who churn; recall@k = share of all churners reached; lift@k = precision@k / base rate. Shown on the balanced sample and on a real base with 6.1% churn (customers weighted by class, k = share of that base).""")
+
+code("""for f in ["validation_cohort.csv", "calibration_summary.csv", "ranking_at_k.csv"]:
+    print(f); print(pd.read_csv(BASE / "outputs/metrics" / f).round(3).to_string(index=False)); print()""")
+
+md("""**Reading:** on the newest cohort (median tenure <<cohort_months>> months vs <<random_months>>) the AUC is <<auc_cohort>>, so the model does not degrade on customers acquired after its training data. Brier <<brier>> vs 0.250 for the base rate and a calibration error of <<ece>> (<<ece_new>> on the newest cohort) mean the probabilities can feed the expected-profit rule. For the top 10%, "80%" is the **precision on the balanced sample** (<<prec10_s>> of contacted churn; recall <<rec10_s>>, lift <<lift10_s>>). In a real base with 6.1% churn the same model gives precision <<prec10_r>>, recall <<rec10_r>> and lift <<lift10_r>>.""")
 
 md("""**Reading:** `eqpdays` dominates (2× the second driver) — and it is *actionable*: you cannot change a customer's region or tenure, but you **can** change their device. Usage momentum (`change_mou`, `mou_momentum`) is the second actionable family. Geography/tenure/credit descriptors inform *who* is risky but have no direct lever.
 
@@ -553,7 +565,7 @@ bm = pd.read_csv(BASE / "outputs/metrics/churn_by_tenure_month.csv").set_index("
 print("\\nChurn around the first and second contract anniversaries:")
 print(bm.loc[[10, 11, 12, 13, 14, 22, 23, 24, 25, 26]].round(3).T.to_string())""")
 
-md("""**Reading:** ten variables reach AUC <<k10_auc>> vs <<full_cv_auc>> with all 228 (<<k10_share>> of it) and almost the same top-decile precision (<<k10_top>> vs <<full_top>>); the same <<k10_stable>> variables are chosen in every fold. Five variables are not enough (AUC <<k5_auc>>). Contract-cycle features change AUC by <<cycle_delta>>, i.e. nothing, and there is no second cliff at months 23–25 (<<second_cliff>>): the renewal cliff is a one-time event the model already captures. For the pilot, a 10-variable scorecard is enough.""")
+md("""**Reading:** ten variables reach AUC <<k10_auc>> vs <<full_cv_auc>> with all <<n_features>> (<<k10_share>> of it) and almost the same top-decile precision (<<k10_top>> vs <<full_top>>); the same <<k10_stable>> variables are chosen in every fold. Five variables are not enough (AUC <<k5_auc>>). Contract-cycle features change AUC by <<cycle_delta>>, i.e. nothing, and there is no second cliff at months 23–25 (<<second_cliff>>): the renewal cliff is a one-time event the model already captures. For the pilot, a 10-variable scorecard is enough.""")
 
 md("""## 8. Proposal summary
 

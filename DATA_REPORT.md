@@ -91,7 +91,7 @@ Comparación con los mismos 5 folds sobre la matriz anterior (`scripts/handling_
 | Regresión logística: + recorte p1/p99 y log con signo | 0.632 | 0.648 | **+0.017** |
 
 Con el pipeline completo re-ejecutado: AUC de test 0.698 (IC 95 % 0.692–0.703), CV en train 0.696 y 79.9 % de
-churners reales en el decil de mayor riesgo. La mejora es pequeña porque el modelo ya está en el techo de señal
+de precisión en el 10 % de mayor riesgo de la muestra balanceada (en una base real con 6.1 % de churn: precisión 17 %, recall 27 %, lift 2.7×). La mejora es pequeña porque el modelo ya está en el techo de señal
 (~0.70), pero ahora los huecos se tratan correctamente y la regresión logística es una referencia justa.
 
 ## 5. Qué dicen los datos sobre el negocio

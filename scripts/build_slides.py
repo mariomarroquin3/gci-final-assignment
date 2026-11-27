@@ -232,7 +232,7 @@ panel(fig, 0.515, 0.80, 0.42, 0.30, "Quality checks",
 steps = [
     ("1 · Explore", "Segment churn by tenure, device, usage, value and region; find mechanisms, not just correlations"),
     ("2 · Model", "5 models, stratified 70/30 split, 5-fold CV for selection, bootstrap CIs on the test set"),
-    ("3 · Explain", "SHAP links every score to a business driver; calibration checked"),
+    ("3 · Explain", "SHAP links every score to a business driver; reliability diagram, Brier score and an out-of-cohort test"),
     ("4 · Decide", "Expected-profit targeting at realistic churn, offers per segment, randomized pilot"),
 ]
 y = 0.44
@@ -322,20 +322,23 @@ takeaway(fig, "Use cheap credits widely and handset subsidies only for high-valu
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 10 — Model and ranking ----------------
-fig = new_page(pdf, f"Model: XGBoost ranks risk at AUC {N['auc']}; the top decile is {N['top10']} churners", kicker="Modeling")
-add_image(fig, os.path.join(FIG, "slides", "lift_gain.png"), 0.03, 0.74, 0.47, 0.50)
+fig = new_page(pdf, f"Model: AUC {N['auc']}, stable on newer customers and well calibrated", kicker="Modeling")
+add_image(fig, os.path.join(FIG, "slides", "val_calibration_ranking.png"), 0.025, 0.80, 0.56, 0.62)
 bullets(fig, [
-    (f"5 models on the same split: XGBoost [7] {N['auc']} (95% CI {N['auc_ci']}), LightGBM {N['auc_lgbm']}, Random Forest "
-     f"{N['auc_rf']}, logistic regression {N['auc_lr']}, baseline 0.500; public benchmark 0.691 [9]. XGBoost accuracy {N['acc']}; 5-fold CV {N['cv_auc']}. "
-     f"Tuned 3-model blend: {N['blend_auc']}, inside the CI, so ~0.70 is the data's ceiling.", {}),
-    ("Reading AUC: 0.5 is a coin flip, 1.0 is perfect. ~0.70 orders customers well but cannot label each one, "
-     "so the model is used to rank.", {}),
-    (f"Ranking: the top 10% holds ~{N['top10']} real churners (CI {N['top10_ci']}), {N['lift_x']} the average; "
-     f"the top 30% captures {N['cap30']} of churners. Precision falls at real churn (slide 13).", {}),
-    (f"Why not 85–90%? SMOTE before the split gives accuracy {N['smote_acc']} / AUC {N['smote_auc']} on this data "
-     f"vs an honest {N['honest_auc']}: test leakage [11].", {}),
-], x=0.50, y=0.78, dy=0.11, fs=11, wrap=58)
-takeaway(fig, "The model is honest and at the data's ceiling; it ranks customers, and the economics decide whom to contact.")
+    (f"5 models, same split: XGBoost [7] {N['auc']} (95% CI {N['auc_ci']}), LightGBM {N['auc_lgbm']}, Random Forest "
+     f"{N['auc_rf']}, logistic regression {N['auc_lr']}, baseline 0.500; public benchmark 0.691 [9]. A tuned blend "
+     f"({N['blend_auc']}) stays inside the CI: ~0.70 is the data's ceiling.", {}),
+    (f"Newer customers: no dates exist, so train on the oldest 70% of customer IDs and test on the newest 30% "
+     f"(median tenure {N['cohort_months']} vs {N['random_months']} months): AUC {N['auc_cohort']}, no degradation.", {}),
+    (f"Calibration: Brier {N['brier']} vs 0.250 for the base rate; calibration error {N['ece']} ({N['ece_new']} on "
+     "the newest cohort), so probabilities can feed the expected-profit rule.", {}),
+    (f"Top 10%: on the balanced sample precision {N['prec10_s']}, recall {N['rec10_s']}, lift {N['lift10_s']}; "
+     f"in a real base with 6.1% churn precision {N['prec10_r']} (who is contacted), recall {N['rec10_r']} "
+     f"(share of all churners reached), lift {N['lift10_r']}.", {}),
+    (f"AUC 0.5 is a coin flip, 1.0 perfect. SMOTE before the split inflates this data to AUC {N['smote_auc']} "
+     f"vs an honest {N['honest_auc']} [11].", {}),
+], x=0.605, y=0.81, dy=0.062, fs=10, wrap=50)
+takeaway(fig, "The model ranks well, keeps working on newer customers and gives probabilities the economics can trust.")
 pdf.savefig(fig); plt.close(fig)
 
 # ---------------- Slide 11 — Drivers (SHAP) ----------------
