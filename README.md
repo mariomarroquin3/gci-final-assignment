@@ -37,7 +37,7 @@ Three figures appear in the outputs, each for a different case: **~$258k** (`roi
 
 - `MarioMarroquin.pdf` — 15-slide business deck: why customers leave, what to do, how much it changes and how to run it.
 - `MarioMarroquin.zip` — notebook submission: the executed notebook plus the scripts, metrics and model it reads (see `HOW_TO_RUN.txt`; data not included).
-- `MarioMarroquin.ipynb` — the same notebook, executed end to end with 0 errors.
+- `MarioMarroquin.ipynb` — the same notebook, executed end to end with 0 errors. It also runs **on its own**: put it next to `Client.csv` and `Record.csv` (or `Record (1).csv`); the tables from the longer scripts are embedded and written to `outputs/metrics/` when missing. Upload this file if the portal takes a single notebook.
 - `REFERENCES_OMNICAMPUS.txt` — reference list for the Omnicampus submission field.
 
 ## Repository structure

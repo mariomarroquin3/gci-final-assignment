@@ -22,6 +22,14 @@ def fill(text):
 
 
 BASE = Path(__file__).resolve().parent.parent
+import base64 as _b64, json as _json, zlib as _zlib
+NB_TABLES = ["smote_leakage.csv", "insights_renewal_heatmap.csv", "insights_playbook.csv", "insights_breakeven.csv",
+             "insights_effect.csv", "insights_effect_curve.csv", "parsimony_summary.csv", "parsimony_top_features.csv",
+             "churn_by_tenure_month.csv", "validation_cohort.csv", "calibration_summary.csv", "ranking_at_k.csv"]
+_blob = _b64.b64encode(_zlib.compress(_json.dumps(
+    {f: (BASE / "outputs/metrics" / f).read_text(encoding="utf8") for f in NB_TABLES}).encode(), 9)).decode()
+EMBEDDED_BLOB = "\n".join(f'    "{_blob[i:i + 100]}"' for i in range(0, len(_blob), 100))
+
 nb = nbf.v4.new_notebook()
 cells = []
 md = lambda s: cells.append(nbf.v4.new_markdown_cell(fill(s)))
@@ -63,13 +71,37 @@ BASE = Path.cwd()
 if BASE.name == "notebooks":
     BASE = BASE.parent
 
-client = pd.read_csv(BASE / "data/raw/Client.csv")
-record = pd.read_csv(BASE / "data/raw/Record.csv")
+def find_data(names):
+    # look for the course CSVs in data/raw/, next to the notebook or in telecom/
+    for folder in [BASE / "data/raw", BASE, BASE / "telecom", BASE / "data"]:
+        for n in names:
+            if (folder / n).exists():
+                return folder / n
+    raise FileNotFoundError(f"Put {names[0]} next to this notebook, in data/raw/ or in telecom/")
+
+
+client = pd.read_csv(find_data(["Client.csv"]))
+record = pd.read_csv(find_data(["Record.csv", "Record (1).csv"]))
 df = record.merge(client, on="Customer_ID", how="inner")
 print(f"Client {client.shape} | Record {record.shape} | merged {df.shape}")
 print("Duplicate Customer_IDs:", df["Customer_ID"].duplicated().sum())
 print("\\nChurn balance:")
 print(df["churn"].value_counts(normalize=True).round(4))""")
+
+md("""**Precomputed tables.** A few sections (SMOTE leakage test, parsimony CV, segment insights, validation checks) read tables produced by longer scripts in the project repository (`scripts/*.py`, minutes to hours of CPU). So that this single notebook runs on its own, compressed copies of those tables are embedded below and written to `outputs/metrics/` **only if they are not already there**; with the full repository, the scripts regenerate them (`python scripts/run_all.py`).""")
+
+code(f"""import base64, json, zlib
+EMBEDDED_TABLES = (
+{EMBEDDED_BLOB}
+)
+metrics_dir = BASE / "outputs/metrics"
+written = []
+for name, text in json.loads(zlib.decompress(base64.b64decode(EMBEDDED_TABLES))).items():
+    if not (metrics_dir / name).exists():
+        metrics_dir.mkdir(parents=True, exist_ok=True)
+        (metrics_dir / name).write_text(text, encoding="utf8")
+        written.append(name)
+print(f"precomputed tables written: {{len(written)}} (already present: {{len(json.loads(zlib.decompress(base64.b64decode(EMBEDDED_TABLES)))) - len(written)}})")""")
 
 md("""The target is almost perfectly balanced (≈50/50) — unusual for churn data, so **accuracy is meaningful here** and no resampling (SMOTE/weights) is needed. With ~100 columns, we first check missingness and redundancy.""")
 

@@ -1,6 +1,7 @@
 MarioMarroquin.zip - how to reproduce
 
-1. Put the course data in data/raw/: Client.csv and Record.csv (rename "Record (1).csv" if needed).
+1. Put the course data next to the notebook, in data/raw/ or in telecom/: Client.csv and Record.csv
+   ("Record (1).csv" also works). The notebook alone is enough: it embeds the tables it needs.
    The data is NOT included (GCI data-protection terms).
 2. Install:  pip install -r requirements-lock.txt   (Python 3.11+; versions of the last full run)
 3. Open MarioMarroquin.ipynb from this folder and run all cells. It is already executed, so every
