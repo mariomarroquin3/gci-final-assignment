@@ -147,11 +147,17 @@ def add_image(fig, path, x, y, w, h):
 def table(fig, x, y, col_x, rows, fs=11.5, header_color=ACCENT, row_h=0.042):
     for j, (cx, htxt) in enumerate(col_x):
         fig.text(cx, y, htxt, fontsize=fs, color=header_color, fontweight="bold", ha="left", va="top")
+    text_h = fs / (H * 72)  # text height in figure units
+
+    def rule(yline, color="#e1e6ee", lw=0.8):
+        fig.lines.append(plt.Line2D([x, 0.94], [yline, yline], transform=fig.transFigure, color=color, linewidth=lw))
+
     yy = y - 0.02
-    for r in rows:
+    rule(y - text_h - (0.02 + row_h - text_h) / 2, color="#c5cede", lw=1.0)  # under the header
+    for i, r in enumerate(rows):
         yy -= row_h
-        fig.lines.append(plt.Line2D([x, x + 0.86], [yy + row_h - 0.012, yy + row_h - 0.012],
-                                    transform=fig.transFigure, color="#e1e6ee", linewidth=0.8))
+        if i < len(rows) - 1:
+            rule(yy - text_h - (row_h - text_h) / 2)  # in the gap below this row
         for j, val in enumerate(r):
             fig.text(col_x[j][0], yy, str(val), fontsize=fs, color=INK, ha="left", va="top")
     return yy
